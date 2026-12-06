@@ -562,6 +562,29 @@
   .ft-guardar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:13px;color:var(--sumi-soft)}
   .ft-guardar select{padding:8px;border:1px solid #9FB0B0;border-radius:6px;font:inherit}
 
+  /* Lista de la compra */
+  .btn-lista{position:relative;color:var(--frio);border-color:var(--frio)}
+  .btn-lista .bdg{position:absolute;top:-7px;right:-7px;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--frio);color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;letter-spacing:0}
+  .lc-add{display:flex;gap:8px;margin-bottom:14px}
+  .lc-add input{flex:1;padding:12px 14px;border:1px solid #9FB0B0;border-radius:8px;font:inherit;font-size:16px;background:#fff}
+  .lc-add input:focus{outline:2px solid var(--frio);outline-offset:1px}
+  .lc-add button{padding:0 18px}
+  .lc-top{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+  .lc-top select{padding:8px 10px;border:1px solid #9FB0B0;border-radius:6px;font:inherit;background:#fff}
+  .lc-list{border:1px solid var(--steel-2);border-radius:10px;background:#fff;overflow:hidden}
+  .lc-item{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--steel-2);cursor:pointer;user-select:none}
+  .lc-item:first-child{border-top:0}
+  .lc-item:hover{background:#F6F9F9}
+  .lc-item .ck{flex:0 0 24px;height:24px;border:2px solid #9FB0B0;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:14px}
+  .lc-item .tx{flex:1;min-width:0;font-size:16px;line-height:1.3;word-break:break-word}
+  .lc-item .tx small{display:block;font-size:11.5px;color:var(--sumi-soft);margin-top:2px}
+  .lc-item .x{border:0;background:none;color:var(--sumi-soft);font-weight:800;font-size:15px;cursor:pointer;padding:6px 8px;border-radius:6px}
+  .lc-item .x:hover{background:var(--steel);color:var(--shu)}
+  .lc-item.hecho .ck{background:var(--frio);border-color:var(--frio)}
+  .lc-item.hecho .tx{text-decoration:line-through;color:var(--sumi-soft)}
+  .lc-sec{display:flex;justify-content:space-between;align-items:center;margin:18px 2px 8px;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--sumi-soft)}
+  .lc-vacia{padding:28px 14px;text-align:center;color:var(--sumi-soft);font-size:14px}
+
   /* Acceso */
   .auth{background:var(--steel)}
   .auth .hanko{border-color:var(--frio);color:var(--frio);background:#fff;box-shadow:none;transform:none;border-radius:12px}
@@ -620,6 +643,10 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
       <input id="search" type="search" placeholder="Buscar por nombre, etiqueta, contacto…" autocomplete="off">
     </div>
+    <button class="btn-print btn-lista" id="listaBtn" title="Lista de la compra">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20.5" r="1.3"/><circle cx="17.5" cy="20.5" r="1.3"/></svg>
+      Lista de la compra<span class="bdg hidden" id="listaBdg"></span>
+    </button>
     <button class="btn-print hidden" id="cpAllBtn" title="Actualiza con ComparaPrecios los precios de todos los proveedores enlazados">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>
       Actualizar precios
@@ -847,6 +874,34 @@
 </div>
 
 <!-- Modal: foto → documento rellenable -->
+<div class="overlay" id="listaOverlay">
+  <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="listaTitle">
+    <div class="mhead">
+      <h2 id="listaTitle">Lista de la compra</h2>
+      <button class="close" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="mbody">
+      <div class="lc-top">
+        <span class="field" style="margin:0;display:flex;gap:8px;align-items:center"><label for="listaCentro" style="margin:0">Centro</label><select id="listaCentro"></select></span>
+        <span class="hint" id="listaResumen"></span>
+      </div>
+      <form class="lc-add" id="listaForm" autocomplete="off">
+        <input id="listaNuevo" type="text" maxlength="200" placeholder="Añadir… (ej. 2 kg de cebolla)" enterkeyhint="done">
+        <button class="btn-save" type="submit">Añadir</button>
+      </form>
+      <div class="lc-list" id="listaPend"></div>
+      <div id="listaHechosBox">
+        <div class="lc-sec"><span id="listaHechosTit">Comprado</span><button type="button" class="linkbtn" id="listaLimpiar">Quitar lo tachado</button></div>
+        <div class="lc-list" id="listaHechos"></div>
+      </div>
+    </div>
+    <div class="mfoot">
+      <button class="btn-ghost" id="listaEnviar" style="margin-right:auto">Enviar la lista</button>
+      <button class="btn-save" data-close>Hecho</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="ftOverlay">
   <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="ftTitle">
     <div class="mhead">
@@ -1059,9 +1114,12 @@ let query_ = "";
 let unsub = null;
 let unsubPed = null;
 let PEDIDOS = [];
+let unsubLista = null;
+let LISTA = [];
 function pararSuscripciones(){
   if(unsub){ unsub(); unsub = null; }
   if(unsubPed){ unsubPed(); unsubPed = null; }
+  if(unsubLista){ unsubLista(); unsubLista = null; }
 }
 let firstPaint = true;
 let editingId = null;
@@ -1104,6 +1162,8 @@ onAuthStateChanged(auth, user => {
   if(user){
     $("authScreen").classList.add("hidden"); $("noAccess").classList.add("hidden"); $("app").classList.remove("hidden");
     subscribeDocs(user);
+    // Acceso directo a la lista: biblioteca-cocina.web.app/#lista
+    if(location.hash === "#lista") setTimeout(abrirLista, 300);
   }else{
     pararSuscripciones();
     closeAllOverlays();
@@ -1138,6 +1198,12 @@ function subscribeDocs(user){
     PEDIDOS = snap.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:"estimate" }) }));
     if($("histOverlay").classList.contains("show")) renderHist();
   }, () => { PEDIDOS = []; });
+  // Lista de la compra (compartida, en tiempo real)
+  if(unsubLista) unsubLista();
+  unsubLista = onSnapshot(query(collection(db, "compra"), orderBy("createdAt", "asc")), { includeMetadataChanges:false }, snap => {
+    LISTA = snap.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:"estimate" }) }));
+    renderLista();
+  }, () => { LISTA = []; renderLista(); });
 }
 function setOffline(on){ $("offline").classList.toggle("hidden", !on); }
 window.addEventListener("online",  ()=>setOffline(false));
@@ -1767,6 +1833,7 @@ const ICO = {
 };
 
 function render(){
+  renderLista();
   $("centroLabel").textContent = activeCentro==="todos" ? "Todos los centros" : centroName(activeCentro);
   renderCentros();
   renderFilters();
@@ -2051,6 +2118,72 @@ function syncFileUi(){
     ? `Máximo ${MAX_MB} MB. Las fotos grandes se reducen solas antes de subirlas.`
     : `Máximo ${MAX_MB} MB por archivo. Puedes elegir varios a la vez: se crea una ficha por cada uno.`;
 }
+/* ==================== LISTA DE LA COMPRA ====================
+   Una lista sola, compartida por toda la cocina: se apunta lo que falta y se tacha al comprarlo.
+   Cada cosa va a un centro (Guadiana / Cumbria); con "Todos" arriba se ven las de los dos.
+   Funciona sin conexión: Firestore lo guarda y lo sube al volver la red. */
+const listaCentroSel = () => $("listaCentro").value || "todos";
+const deLista = it => { const c = listaCentroSel(); return c === "todos" || it.c === c || it.c === AMBOS; };
+function renderLista(){
+  const pend = LISTA.filter(it => !it.hecho).length;
+  // Contador del botón: lo pendiente del centro elegido arriba
+  const visPend = LISTA.filter(it => !it.hecho && (activeCentro === "todos" || it.c === activeCentro || it.c === AMBOS)).length;
+  $("listaBdg").textContent = visPend; $("listaBdg").classList.toggle("hidden", !visPend);
+  if(!$("listaOverlay").classList.contains("show")) return;
+  const items = LISTA.filter(deLista);
+  const p = items.filter(it => !it.hecho), h = items.filter(it => it.hecho)
+    .sort((a,b) => (tsDate(b.hechoAt)||0) - (tsDate(a.hechoAt)||0));
+  const verCentro = listaCentroSel() === "todos";
+  const fila = it => `<div class="lc-item ${it.hecho ? "hecho" : ""}" data-id="${it.id}">
+      <span class="ck">${it.hecho ? "✓" : ""}</span>
+      <span class="tx">${escapeHtml(it.t)}${verCentro || it.por ? `<small>${[verCentro ? centroShort(it.c) : "", it.por ? it.por.split("@")[0] : ""].filter(Boolean).map(escapeHtml).join(" · ")}</small>` : ""}</span>
+      <button type="button" class="x" data-del="${it.id}" title="Quitar de la lista" aria-label="Quitar">✕</button>
+    </div>`;
+  $("listaPend").innerHTML = p.length ? p.map(fila).join("") : `<div class="lc-vacia">No falta nada. Escribe arriba lo que haya que comprar.</div>`;
+  $("listaHechos").innerHTML = h.map(fila).join("");
+  $("listaHechosBox").classList.toggle("hidden", !h.length);
+  $("listaHechosTit").textContent = `Comprado (${h.length})`;
+  $("listaResumen").textContent = p.length ? `${p.length} por comprar` : "";
+  $("listaEnviar").disabled = !p.length;
+  document.querySelectorAll("#listaPend .lc-item, #listaHechos .lc-item").forEach(el => el.addEventListener("click", e => {
+    const id = el.dataset.id, it = LISTA.find(x => x.id === id); if(!it) return;
+    if(e.target.closest("[data-del]")){ deleteDoc(doc(db, "compra", id)).catch(()=>{}); return; }
+    updateDoc(doc(db, "compra", id), { hecho: !it.hecho, hechoAt: it.hecho ? deleteField() : serverTimestamp() }).catch(()=>{});
+  }));
+}
+function abrirLista(){
+  const sel = $("listaCentro");
+  sel.innerHTML = [`<option value="todos">Todos</option>`, ...CENTROS.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`)].join("");
+  sel.value = activeCentro;
+  show("listaOverlay");
+  renderLista();
+  setTimeout(() => $("listaNuevo").focus(), 80);
+}
+function añadirLista(e){
+  e.preventDefault();
+  const t = $("listaNuevo").value.trim(); if(!t) return;
+  const c = listaCentroSel() === "todos" ? AMBOS : listaCentroSel();
+  addDoc(collection(db, "compra"), { t:t.slice(0,200), c, hecho:false, por:(auth.currentUser && auth.currentUser.email) || "", createdAt:serverTimestamp() }).catch(()=>{});
+  $("listaNuevo").value = ""; $("listaNuevo").focus();
+}
+function limpiarLista(){
+  const h = LISTA.filter(it => it.hecho && deLista(it)); if(!h.length) return;
+  if(!confirm(`¿Quitar de la lista las ${h.length} cosas ya compradas?`)) return;
+  h.forEach(it => deleteDoc(doc(db, "compra", it.id)).catch(()=>{}));
+}
+async function enviarLista(){
+  const p = LISTA.filter(it => !it.hecho && deLista(it)); if(!p.length) return;
+  const c = listaCentroSel();
+  const txt = `Lista de la compra${c === "todos" ? "" : " · " + centroName(c)}:\n\n` + p.map(it => `- ${it.t}`).join("\n");
+  try{
+    if(IS_NATIVE && window.Capacitor.Plugins && window.Capacitor.Plugins.Share){ await window.Capacitor.Plugins.Share.share({ title:"Lista de la compra", text:txt, dialogTitle:"Enviar la lista" }); return; }
+    const movil = /Android|iPhone|iPad/.test(navigator.userAgent);
+    if(movil && navigator.share){ await navigator.share({ title:"Lista de la compra", text:txt }); return; }
+  }catch(e){ if(e && (e.name === "AbortError" || /cancel/i.test(String(e.message)))) return; }
+  try{ await navigator.clipboard.writeText(txt); toast("Lista copiada: pégala en WhatsApp o en el correo"); }
+  catch(_){ alert(txt); }
+}
+
 /* ==================== FOTO → DOCUMENTO RELLENABLE (Word y PDF) ====================
    La foto se reduce en el navegador y el lector (worker) la pasa a la IA, que devuelve las tablas.
    Se revisan aquí y se generan en el propio navegador:
@@ -3755,7 +3888,7 @@ function closeOverlay(id){
   if(id==="impOverlay"){ IMP.editId = null; }
   if(id==="cpOverlay" && CP && !$("cpLogin").classList.contains("hidden")) CP.after = null;
 }
-function closeAllOverlays(){ ["cpOverlay","cpProvOverlay","pedOverlay","histOverlay","ftOverlay","shareOverlay","addOverlay","viewOverlay","impOverlay"].forEach(closeOverlay); }
+function closeAllOverlays(){ ["listaOverlay","cpOverlay","cpProvOverlay","pedOverlay","histOverlay","ftOverlay","shareOverlay","addOverlay","viewOverlay","impOverlay"].forEach(closeOverlay); }
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click", e=>closeOverlay(e.target.closest(".overlay").id)));
 // Cerrar pinchando fuera solo si el clic EMPIEZA y TERMINA fuera del recuadro
 // (al seleccionar texto y soltar el ratón fuera no se cierra). Los formularios no se cierran pinchando fuera.
@@ -3811,6 +3944,12 @@ $("cpAllBtn").addEventListener("click", cpActualizarTodos);
 $("cpProvBtn").addEventListener("click", cpImportarProveedores);
 $("histBtn").addEventListener("click", () => abrirHistorial());
 $("ftBtn").addEventListener("click", abrirFotoTabla);
+$("listaBtn").addEventListener("click", abrirLista);
+window.addEventListener("hashchange", () => { if(location.hash === "#lista" && auth.currentUser) abrirLista(); });
+$("listaForm").addEventListener("submit", añadirLista);
+$("listaCentro").addEventListener("change", renderLista);
+$("listaLimpiar").addEventListener("click", limpiarLista);
+$("listaEnviar").addEventListener("click", enviarLista);
 $("shareGo").addEventListener("click", compartirPaginas);
 $("sharePags").addEventListener("keydown", e => { if(e.key === "Enter") compartirPaginas(); });
 $("ftFile").addEventListener("change", ftElegirFoto);
