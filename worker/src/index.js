@@ -686,49 +686,70 @@ async function compraDesdeFoto({ imagen, tipo, proveedores } = {}, env) {
   const conocidos = (Array.isArray(proveedores) ? proveedores : []).map(x => recortar(limpiar(String(x ?? "")), 80)).filter(Boolean).slice(0, 200);
   const instr = `La foto es una hoja de "Lista de la compra" de una cocina profesional, normalmente rellenada A MANO.
 Tiene líneas numeradas con: casilla ✓, Producto, Cantidad y Notas / proveedor. Arriba puede tener "Centro" con casillas Guadiana / Cumbria.
-Devuelve SOLO este JSON:
-{
-  "centro": "guadiana" | "hotel2" | "",
-  "lineas": [ { "producto": "Cebolla", "cantidad": "5 kg", "proveedor": "Makro", "notas": "", "marcada": false } ]
-}
+Pasa lo leído con la herramienta "guardar_lista".
 Normas:
 - Una entrada por cada línea con algo escrito en Producto, en el orden de la hoja. Ignora las líneas vacías.
 - Lee la letra a mano con cuidado; corrige solo faltas evidentes de productos de cocina (p. ej. "zebolla" → "cebolla"). No inventes productos ni cantidades.
 - Si una palabra no se entiende, escribe lo que mejor se lea y añade "(?)".
 - La columna "Notas / proveedor" puede traer el proveedor, una nota o las dos cosas. Pon en "proveedor" solo el nombre del proveedor (si lo hay) y en "notas" el resto (p. ej. "bien madura").
-${conocidos.length ? `- Proveedores conocidos: ${conocidos.join(" | ")}. Si lo escrito corresponde a uno de ellos (aunque esté abreviado o mal escrito), pon su nombre EXACTO de esta lista. Si no, pon lo que ponga.\n` : ""}- Si una línea no tiene proveedor pero lleva comillas (") o "idem" debajo de otra, usa el proveedor de la línea de arriba.
+${conocidos.length ? `- Proveedores conocidos: ${conocidos.join(" | ")}. Si lo escrito corresponde a uno de ellos (aunque esté abreviado o mal escrito), pon su nombre EXACTO de esta lista. Si no, pon lo que ponga.\n` : ""}- Si una línea no tiene proveedor pero lleva comillas (") o "idem" debajo de otra, usa el proveedor de la línea de arriba (no copies las comillas).
 - "marcada": true solo si la casilla ✓ de esa línea está marcada o la línea está tachada.
 - "centro": "guadiana" si está marcado o escrito Guadiana; "hotel2" si es Cumbria; "" si no se sabe.
-- Si no es una lista de la compra ni una lista de productos, responde {"error":"sin lista"}.`;
-  let res;
-  try {
-    res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({
-        model: env.MODELO_VISION || env.MODELO || "claude-haiku-5-5",
-        max_tokens: 4000,
-        system: "Transcribes listas de la compra escritas a mano en cocinas profesionales. Respondes SOLO con un objeto JSON válido, sin texto antes ni después.",
-        messages: [{ role: "user", content: [
-          { type: "image", source: { type: "base64", media_type: media, data: datos } },
-          { type: "text", text: instr },
-        ] }],
-      }),
-      signal: AbortSignal.timeout(90000),
-    });
-  } catch { throw new Aviso("La IA no ha respondido a tiempo. Prueba otra vez.", 504); }
-  if (res.status === 401) throw new Aviso("La clave de la IA no es válida. Revísala en Cloudflare.", 502);
-  if (res.status === 429 || res.status === 529) throw new Aviso("La IA está saturada. Prueba en un minuto.", 503);
-  if (!res.ok) throw new Aviso(`La IA ha devuelto un error (${res.status}).`, 502);
-  const data = await res.json();
-  const txt = (data.content || []).map(c => c.text || "").join("");
-  let o;
-  try { o = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1)); }
-  catch { throw new Aviso("No se ha podido leer la hoja. Prueba con una foto más nítida y recta.", 502); }
+- Si no es una lista de la compra ni una lista de productos, llama a la herramienta con "sin_lista": true y "lineas" vacía.`;
+  // Con una herramienta, la IA devuelve los datos ya estructurados (sin JSON a medio cerrar).
+  const herramienta = {
+    name: "guardar_lista",
+    description: "Guarda las líneas leídas de la hoja de la compra.",
+    input_schema: {
+      type: "object",
+      properties: {
+        sin_lista: { type: "boolean", description: "true si la foto no es una lista de la compra" },
+        centro: { type: "string", enum: ["guadiana", "hotel2", ""] },
+        lineas: { type: "array", items: { type: "object", properties: {
+          producto: { type: "string" }, cantidad: { type: "string" }, proveedor: { type: "string" },
+          notas: { type: "string" }, marcada: { type: "boolean" } }, required: ["producto"] } },
+      },
+      required: ["lineas"],
+    },
+  };
+  const pedir = async () => {
+    let res;
+    try {
+      res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: JSON.stringify({
+          model: env.MODELO_VISION || env.MODELO || "claude-haiku-5-5",
+          max_tokens: 8000,
+          system: "Transcribes listas de la compra escritas a mano en cocinas profesionales.",
+          tools: [herramienta],
+          tool_choice: { type: "tool", name: "guardar_lista" },
+          messages: [{ role: "user", content: [
+            { type: "image", source: { type: "base64", media_type: media, data: datos } },
+            { type: "text", text: instr },
+          ] }],
+        }),
+        signal: AbortSignal.timeout(90000),
+      });
+    } catch { throw new Aviso("La IA no ha respondido a tiempo. Prueba otra vez.", 504); }
+    if (res.status === 401) throw new Aviso("La clave de la IA no es válida. Revísala en Cloudflare.", 502);
+    if (res.status === 429 || res.status === 529) throw new Aviso("La IA está saturada. Prueba en un minuto.", 503);
+    if (!res.ok) throw new Aviso(`La IA ha devuelto un error (${res.status}).`, 502);
+    const data = await res.json();
+    const uso = (data.content || []).find(c => c.type === "tool_use" && c.input && typeof c.input === "object");
+    if (uso) return uso.input;
+    const txt = (data.content || []).map(c => c.text || "").join("");   // por si contesta en texto
+    try { return JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1)); } catch { return null; }
+  };
+  let o = await pedir();
+  if (!o || !Array.isArray(o.lineas)) o = await pedir();               // un reintento antes de rendirse
+  if (!o || !Array.isArray(o.lineas)) throw new Aviso("La IA no ha devuelto bien la hoja. Vuelve a intentarlo; si se repite, prueba con la foto más recta.", 502);
+  if (o.sin_lista && !o.lineas.length) o.error = "sin lista";
   if (o.error) throw new Aviso("En la foto no se ha encontrado ninguna lista de la compra.");
   const c = s => recortar(limpiar(String(s ?? "")), 120);
   const lineas = (Array.isArray(o.lineas) ? o.lineas : []).slice(0, 80)
-    .map(l => ({ producto: c(l && l.producto), cantidad: c(l && l.cantidad), proveedor: c(l && l.proveedor), notas: c(l && l.notas), marcada: !!(l && l.marcada) }))
+    .map(l => ({ producto: c(l && l.producto), cantidad: c(l && l.cantidad), proveedor: c(l && l.proveedor),
+                 notas: /^\s*(["'“”„]+|[ií]dem)\s*$/i.test(c(l && l.notas)) ? "" : c(l && l.notas), marcada: !!(l && l.marcada) }))
     .filter(l => l.producto);
   if (!lineas.length) throw new Aviso("No se ha leído ninguna línea escrita en la hoja.");
   return { centro: ["guadiana", "hotel2"].includes(o.centro) ? o.centro : "", lineas };

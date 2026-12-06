@@ -599,10 +599,12 @@
   .lc-vacia{padding:28px 14px;text-align:center;color:var(--sumi-soft);font-size:14px}
   .lc-foto{display:flex;gap:8px;margin:-4px 0 14px}
   .lc-foto label{flex:1}
-  .lf-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--steel-2)}
+  .lf-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:8px 12px;border-top:1px solid var(--steel-2)}
   .lf-row:first-child{border-top:0}
   .lf-row input[type=checkbox]{width:20px;height:20px;accent-color:var(--frio);flex:0 0 auto}
-  .lf-row input[type=text]{flex:1;min-width:0;padding:8px 10px;border:1px solid transparent;border-radius:6px;font:inherit;font-size:15px;background:transparent}
+  .lf-row .tags{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
+  .lf-row .tags:empty{display:none}
+  .lf-row input[type=text]{flex:1 1 170px;min-width:0;padding:8px 10px;border:1px solid transparent;border-radius:6px;font:inherit;font-size:15px;background:transparent}
   .lf-row input[type=text]:focus{border-color:var(--frio);background:#fff;outline:none}
   .lf-row.duda input[type=text]{background:#FFF6E0}
   .lf-row .tag{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--sumi-soft);white-space:nowrap}
@@ -2360,10 +2362,12 @@ async function listaDesdeFoto(files, añadir = false){
     if(r.error){ fallos.push(`Hoja ${hoja}: ${r.error}`); return; }
     centro = centro || r.centro;
     r.lineas.forEach(l => {
-      const prov = l.proveedor || "", nota = [prov, l.notas].filter(Boolean).join(", ");
-      const t = [l.cantidad, l.producto].filter(Boolean).join(" ") + (nota ? ` · ${nota}` : "");
+      // El proveedor va en su etiqueta, no en el texto (así no sale dos veces).
+      const prov = l.proveedor || "";
+      const t = [l.cantidad, l.producto].filter(Boolean).join(" ") + (l.notas ? ` · ${l.notas}` : "");
+      const conProv = t + (prov ? ` · ${(buscarProv(prov) || { title:prov }).title}` : "");
       const x = { t, t0:t, q:l.cantidad || "", n:l.producto, prov, notas:l.notas || "", ok:false, duda: /\(\?\)/.test(t),
-                  ya: yaHay.has(norm(t)) || yaHay.has(norm(l.producto)), marcada: l.marcada, hoja };
+                  ya: yaHay.has(norm(t)) || yaHay.has(norm(conProv)) || yaHay.has(norm(l.producto)), marcada: l.marcada, hoja };
       x.rep = antes.has(clave(x));          // ya venía en otra hoja
       antes.add(clave(x));
       LF.push(x);
@@ -2392,18 +2396,18 @@ function modoLF(m){
   $("lfModo").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
   pintarLF();
 }
+const provDe = l => l.prov ? (buscarProv(l.prov) || { title:l.prov }).title : "";
 function tagLF(l){
-  if(l.marcada) return `<span class="tag">Marcada ✓</span>`;
-  if(l.rep) return `<span class="tag">Repetida</span>`;
-  if(LF_MODO === "pedidos"){ const d = buscarProv(l.prov); return `<span class="tag prov">${escapeHtml(d ? d.title : l.prov || "Sin proveedor")}</span>`; }
-  return l.ya ? `<span class="tag">Ya en la lista</span>` : "";
+  const estado = l.marcada ? "Marcada ✓" : l.rep ? "Repetida" : (LF_MODO === "lista" && l.ya) ? "Ya en la lista" : "";
+  const prov = provDe(l) || (LF_MODO === "pedidos" ? "Sin proveedor" : "");
+  return (estado ? `<span class="tag">${estado}</span>` : "") + (prov ? `<span class="tag prov">${escapeHtml(prov)}</span>` : "");
 }
 function pintarLF(){
   const varias = new Set(LF.map(l => l.hoja)).size > 1;
   $("lfList").innerHTML = LF.map((l,i) => `<div class="lf-row ${l.duda ? "duda" : ""} ${l.ok ? "" : "off"}" data-i="${i}">
       <input type="checkbox" ${l.ok ? "checked" : ""} aria-label="Añadir">
       <input type="text" value="${escapeHtml(l.t)}" maxlength="200">
-      ${varias ? `<span class="tag">H${l.hoja}</span>` : ""}${tagLF(l)}
+      <span class="tags">${varias ? `<span class="tag">H${l.hoja}</span>` : ""}${tagLF(l)}</span>
     </div>`).join("");
   $("lfList").querySelectorAll(".lf-row").forEach(row => {
     const l = LF[+row.dataset.i];
@@ -2421,7 +2425,7 @@ function contarLF(){
 function añadirLF(){
   const c = $("lfCentro").value, por = (auth.currentUser && auth.currentUser.email) || "";
   const nuevas = LF.filter(l => l.ok && l.t.trim());
-  nuevas.forEach(l => addDoc(collection(db, "compra"), { t:l.t.trim().slice(0,200), c, hecho:false, por, createdAt:serverTimestamp() }).catch(()=>{}));
+  nuevas.forEach(l => addDoc(collection(db, "compra"), { t:(l.t.trim() + (provDe(l) ? ` · ${provDe(l)}` : "")).slice(0,200), c, hecho:false, por, createdAt:serverTimestamp() }).catch(()=>{}));
   closeOverlay("lfOverlay");
   if(c !== AMBOS && listaCentroSel() !== "todos" && listaCentroSel() !== c){ $("listaCentro").value = c; renderLista(); }
   toast(nuevas.length === 1 ? "1 cosa añadida a la lista" : `${nuevas.length} cosas añadidas a la lista`);
@@ -2441,7 +2445,7 @@ function prepararPedidos(){
   const grupos = new Map();
   LF.filter(l => l.ok && l.t.trim()).forEach(l => {
     const editada = l.t !== l.t0;
-    const lin = editada ? { q:"", n:l.t.split(" · ")[0].trim(), nota:"", on:true } : { q:l.q, n:l.n, nota:l.notas, on:true };
+    const lin = editada ? { q:"", n:l.t.trim(), nota:"", on:true } : { q:l.q, n:l.n, nota:l.notas, on:true };
     const d = buscarProv(l.prov);
     const k = d ? d.id : l.prov ? "?" + norm(l.prov) : "";
     if(!grupos.has(k)) grupos.set(k, { d, nombre: d ? d.title : l.prov, lineas:[], entrega: d ? proximaEntrega(d.dias) : "", msg:"", via:"", savedId:null });
