@@ -949,8 +949,8 @@
         <button class="btn-save" type="submit">Añadir</button>
       </form>
       <div class="lc-foto">
-        <input id="listaFotoFile" type="file" accept="image/*" class="filein">
-        <label for="listaFotoFile" class="filebtn small"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="4"/></svg>Pasar una hoja escrita a mano (foto)</label>
+        <input id="listaFotoFile" type="file" accept="image/*" multiple class="filein">
+        <label for="listaFotoFile" class="filebtn small"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="4"/></svg>Pasar hojas escritas a mano (fotos)</label>
       </div>
       <div class="lc-list" id="listaPend"></div>
       <div id="listaHechosBox">
@@ -980,6 +980,9 @@
         <div class="field"><label for="lfCentro">Centro</label><select id="lfCentro"></select></div>
         <div class="hint" style="margin-bottom:8px">Revisa lo leído: corrige lo que haga falta y desmarca lo que no quieras añadir. En amarillo, lo que no se leía bien.</div>
         <div class="lc-list" id="lfList"></div>
+        <input id="lfMasFile" type="file" accept="image/*" multiple class="filein">
+        <label for="lfMasFile" id="lfMasBtn" class="filebtn small" style="margin-top:10px"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Añadir otra hoja (foto)</label>
+        <div class="hint" id="lfEstado" style="margin-top:8px;font-weight:700"></div>
       </div>
       <div class="hint" id="lfErr" style="color:var(--shu);margin-top:10px"></div>
     </div>
@@ -2324,50 +2327,83 @@ function buscarProv(nombre){
       || ps.find(d => { const a = pal(d.title), b = pal(n); return a.length && b.length && a.some(w => b.includes(w)); })
       || null;
 }
-async function listaDesdeFoto(){
-  const f = $("listaFotoFile").files[0]; $("listaFotoFile").value = "";
-  if(!f) return;
-  $("lfErr").textContent = ""; $("lfLeyendo").classList.remove("hidden"); $("lfRevisar").classList.add("hidden");
-  $("lfAdd").disabled = true; $("lfAdd").textContent = "Añadir a la lista";
-  show("lfOverlay");
-  try{
-    const r = await llamarLector("/compra", { imagen: await reducirFoto(f), tipo:"image/jpeg",
-      proveedores: provFichas().map(d => d.title).slice(0, 200) });
-    const yaHay = new Set(LISTA.filter(it => !it.hecho).map(it => norm(it.t)));
-    LF = r.lineas.map(l => {
+/* Lee una o varias hojas. Con «añadir», las líneas se suman a las ya leídas. */
+async function listaDesdeFoto(files, añadir = false){
+  files = [...(files || [])].filter(f => /^image\//.test(f.type) || !f.type);
+  if(!files.length) return;
+  if(!añadir){
+    LF = [];
+    $("lfLeyendo").classList.remove("hidden"); $("lfRevisar").classList.add("hidden");
+    $("lfAdd").disabled = true; $("lfAdd").textContent = "Añadir a la lista";
+    show("lfOverlay");
+  }
+  $("lfErr").textContent = ""; $("lfMasBtn").classList.add("hidden");
+  const yaHay = new Set(LISTA.filter(it => !it.hecho).map(it => norm(it.t)));
+  const clave = l => norm(l.n) + "|" + norm(l.prov);
+  const antes = new Set(LF.map(clave));
+  const hojaN = LF.length ? Math.max(...LF.map(l => l.hoja)) : 0;
+  // Todas las hojas a la vez (como mucho 3 en paralelo); el resultado, en el orden elegido.
+  let listas = 0;
+  const aviso = () => { const t = files.length > 1 ? `Leyendo ${files.length} hojas… (${listas} de ${files.length} listas)` : "Leyendo la hoja…";
+                        $("lfLeyendo").textContent = t; $("lfEstado").textContent = añadir ? t : ""; };
+  aviso();
+  const leer = async f => {
+    try{ return await llamarLector("/compra", { imagen: await reducirFoto(f), tipo:"image/jpeg", proveedores: provFichas().map(d => d.title).slice(0, 200) }); }
+    catch(e){ return { error: e instanceof AvisoUsuario ? e.message : "no se pudo leer la foto." }; }
+    finally{ listas++; aviso(); }
+  };
+  const res = new Array(files.length); let sig = 0;
+  await Promise.all(Array.from({ length: Math.min(3, files.length) }, async () => { while(sig < files.length){ const i = sig++; res[i] = await leer(files[i]); } }));
+  let centro = ""; const fallos = [];
+  res.forEach((r, i) => {
+    const hoja = hojaN + i + 1;
+    if(r.error){ fallos.push(`Hoja ${hoja}: ${r.error}`); return; }
+    centro = centro || r.centro;
+    r.lineas.forEach(l => {
       const prov = l.proveedor || "", nota = [prov, l.notas].filter(Boolean).join(", ");
       const t = [l.cantidad, l.producto].filter(Boolean).join(" ") + (nota ? ` · ${nota}` : "");
-      const ya = yaHay.has(norm(t)) || yaHay.has(norm(l.producto));
-      return { t, t0:t, q:l.cantidad || "", n:l.producto, prov, notas:l.notas || "", ok:false, duda: /\(\?\)/.test(t), ya, marcada: l.marcada };
+      const x = { t, t0:t, q:l.cantidad || "", n:l.producto, prov, notas:l.notas || "", ok:false, duda: /\(\?\)/.test(t),
+                  ya: yaHay.has(norm(t)) || yaHay.has(norm(l.producto)), marcada: l.marcada, hoja };
+      x.rep = antes.has(clave(x));          // ya venía en otra hoja
+      antes.add(clave(x));
+      LF.push(x);
     });
+  });
+  $("lfEstado").textContent = ""; $("lfMasBtn").classList.remove("hidden");
+  $("lfErr").textContent = fallos.join(" ");
+  if(!LF.length){ $("lfLeyendo").classList.add("hidden"); $("lfMasBtn").classList.add("hidden"); return; }
+  if(!añadir){
     // Si casi todo lleva proveedor, lo normal es hacer pedidos; si no, pasarlo a la lista.
     LF_MODO = LF.filter(l => l.prov).length * 2 >= LF.length ? "pedidos" : "lista";
     const sel = $("lfCentro");
     sel.innerHTML = [...CENTROS, { id:AMBOS, name:"Los dos" }].map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join("");
-    sel.value = r.centro || (listaCentroSel() === "todos" ? AMBOS : listaCentroSel());
+    sel.value = centro || (listaCentroSel() === "todos" ? AMBOS : listaCentroSel());
     $("lfLeyendo").classList.add("hidden"); $("lfRevisar").classList.remove("hidden");
     modoLF(LF_MODO);
-  }catch(e){
-    $("lfLeyendo").classList.add("hidden");
-    $("lfErr").textContent = e instanceof AvisoUsuario ? e.message : "No se pudo leer la foto.";
+  }else{
+    LF.filter(l => l.hoja > hojaN).forEach(l => l.ok = okPorDefecto(l, LF_MODO));
+    pintarLF();
   }
 }
+const okPorDefecto = (l, m) => !l.marcada && !l.rep && (m === "pedidos" || !l.ya);
 function modoLF(m){
   LF_MODO = m;
-  LF.forEach(l => { l.ok = !l.marcada && (m === "pedidos" || !l.ya); });
+  LF.forEach(l => { l.ok = okPorDefecto(l, m); });
   $("lfModo").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
   pintarLF();
 }
 function tagLF(l){
   if(l.marcada) return `<span class="tag">Marcada ✓</span>`;
+  if(l.rep) return `<span class="tag">Repetida</span>`;
   if(LF_MODO === "pedidos"){ const d = buscarProv(l.prov); return `<span class="tag prov">${escapeHtml(d ? d.title : l.prov || "Sin proveedor")}</span>`; }
   return l.ya ? `<span class="tag">Ya en la lista</span>` : "";
 }
 function pintarLF(){
+  const varias = new Set(LF.map(l => l.hoja)).size > 1;
   $("lfList").innerHTML = LF.map((l,i) => `<div class="lf-row ${l.duda ? "duda" : ""} ${l.ok ? "" : "off"}" data-i="${i}">
       <input type="checkbox" ${l.ok ? "checked" : ""} aria-label="Añadir">
       <input type="text" value="${escapeHtml(l.t)}" maxlength="200">
-      ${tagLF(l)}
+      ${varias ? `<span class="tag">H${l.hoja}</span>` : ""}${tagLF(l)}
     </div>`).join("");
   $("lfList").querySelectorAll(".lf-row").forEach(row => {
     const l = LF[+row.dataset.i];
@@ -2562,7 +2598,7 @@ function imprimirHojaLista(){
     `<div class="lh-datos">${centro}<div><b>Fecha</b><span></span></div><div><b>Apuntado por</b><span></span></div></div>
     <table class="lh-tab"><thead><tr><th></th><th>✓</th><th style="width:52%">Producto</th><th style="width:15%">Cantidad</th><th>Notas / proveedor</th></tr></thead>
     <tbody>${filas}</tbody></table>
-    <div class="lh-pie"><span>Marca ✓ al comprarlo. Para pasarla a la app: Lista de la compra › «Pasar una hoja escrita a mano (foto)».</span><span>Pasado a la app: ☐</span></div>`;
+    <div class="lh-pie"><span>Marca ✓ al comprarlo. Para pasarla a la app: Lista de la compra › «Pasar hojas escritas a mano (fotos)».</span><span>Pasado a la app: ☐</span></div>`;
   imprimir();
 }
 
@@ -4358,7 +4394,8 @@ $("listaCentro").addEventListener("change", renderLista);
 $("listaLimpiar").addEventListener("click", limpiarLista);
 $("listaEnviar").addEventListener("click", enviarLista);
 $("listaHoja").addEventListener("click", imprimirHojaLista);
-$("listaFotoFile").addEventListener("change", listaDesdeFoto);
+$("listaFotoFile").addEventListener("change", e => { const f = [...e.target.files]; e.target.value = ""; listaDesdeFoto(f); });
+$("lfMasFile").addEventListener("change", e => { const f = [...e.target.files]; e.target.value = ""; listaDesdeFoto(f, true); });
 $("lfAdd").addEventListener("click", () => LF_MODO === "pedidos" ? prepararPedidos() : añadirLF());
 $("lfModo").querySelectorAll("button").forEach(b => b.addEventListener("click", () => modoLF(b.dataset.m)));
 $("pfCentro").addEventListener("change", e => { PF.centro = e.target.value; PF.grupos.forEach(g => g.msg = msgGrupo(g)); pintarPF(); });
