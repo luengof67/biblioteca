@@ -403,6 +403,19 @@
     .p-total{margin-top:14px;text-align:right;font-size:14px;font-weight:700}
     .p-firma{margin-top:30px;display:flex;gap:40px;font-size:11px}
     .p-firma div{flex:1;border-top:1px solid #000;padding-top:4px}
+    /* Hoja en blanco de la lista de la compra */
+    .lh-datos{display:flex;gap:22px;margin:14px 0 10px;font-size:12px}
+    .lh-datos div{flex:1;display:flex;align-items:flex-end;gap:6px;white-space:nowrap}
+    .lh-datos div span{flex:1;border-bottom:1px solid #000;height:16px}
+    .lh-datos b{letter-spacing:1px;text-transform:uppercase;font-size:10px}
+    .lh-tab{width:100%;border-collapse:collapse;font-size:11px}
+    .lh-tab th{text-align:left;font-size:9.5px;letter-spacing:1px;text-transform:uppercase;border-bottom:1.5px solid #000;padding:4px 6px}
+    .lh-tab td{height:26px;border-bottom:1px solid #999;padding:0 6px}
+    .lh-tab td+td,.lh-tab th+th{border-left:1px solid #ccc}
+    .lh-tab td.n{width:18px;color:#999;font-size:9px;text-align:right}
+    .lh-tab td.ok{width:18px}
+    .lh-tab td.ok span{display:inline-block;width:12px;height:12px;border:1.2px solid #000;vertical-align:middle}
+    .lh-pie{margin-top:10px;font-size:9.5px;color:#555;display:flex;justify-content:space-between}
     .p-page{break-after:page;text-align:center}
     .p-page:last-child{break-after:auto}
     .p-page img{max-width:100%;max-height:25cm}
@@ -896,7 +909,8 @@
       </div>
     </div>
     <div class="mfoot">
-      <button class="btn-ghost" id="listaEnviar" style="margin-right:auto">Enviar la lista</button>
+      <button class="btn-ghost" id="listaEnviar">Enviar la lista</button>
+      <button class="btn-ghost web-only" id="listaHoja" style="margin-right:auto" title="Plantilla en blanco para rellenar a mano">Hoja para imprimir</button>
       <button class="btn-save" data-close>Hecho</button>
     </div>
   </div>
@@ -2182,6 +2196,29 @@ async function enviarLista(){
   }catch(e){ if(e && (e.name === "AbortError" || /cancel/i.test(String(e.message)))) return; }
   try{ await navigator.clipboard.writeText(txt); toast("Lista copiada: pégala en WhatsApp o en el correo"); }
   catch(_){ alert(txt); }
+}
+
+/* Hoja en blanco para apuntar a mano en cocina y pasarla luego a la app.
+   Si hay cosas pendientes, se pueden imprimir ya escritas arriba. */
+function imprimirHojaLista(){
+  const c = listaCentroSel();
+  const pend = LISTA.filter(it => !it.hecho && deLista(it));
+  const conPend = pend.length && confirm(`Hay ${pend.length} cosas en la lista. ¿Imprimirlas ya escritas en la hoja?\n\n(Cancelar = hoja totalmente en blanco)`);
+  const FILAS = 31;
+  const escritas = conPend ? pend.slice(0, FILAS) : [];
+  const filas = Array.from({ length: FILAS }, (_, i) => {
+    const it = escritas[i];
+    return `<tr><td class="n">${i+1}</td><td class="ok"><span></span></td><td>${it ? escapeHtml(it.t) : ""}</td><td></td><td></td></tr>`;
+  }).join("");
+  const centro = c === "todos"
+    ? `<div><b>Centro</b> ☐ Guadiana &nbsp; ☐ Cumbria</div>`
+    : `<div><b>Centro</b> ${escapeHtml(centroName(c))}</div>`;
+  $("printArea").innerHTML = printHeadHtml("Lista de la compra") +
+    `<div class="lh-datos">${centro}<div><b>Fecha</b><span></span></div><div><b>Apuntado por</b><span></span></div></div>
+    <table class="lh-tab"><thead><tr><th></th><th>✓</th><th style="width:52%">Producto</th><th style="width:15%">Cantidad</th><th>Notas / proveedor</th></tr></thead>
+    <tbody>${filas}</tbody></table>
+    <div class="lh-pie"><span>Marca ✓ al comprarlo. Pásala a la app: Biblioteca › Lista de la compra.</span><span>Pasado a la app: ☐</span></div>`;
+  imprimir();
 }
 
 /* ==================== FOTO → DOCUMENTO RELLENABLE (Word y PDF) ====================
@@ -3950,6 +3987,7 @@ $("listaForm").addEventListener("submit", añadirLista);
 $("listaCentro").addEventListener("change", renderLista);
 $("listaLimpiar").addEventListener("click", limpiarLista);
 $("listaEnviar").addEventListener("click", enviarLista);
+$("listaHoja").addEventListener("click", imprimirHojaLista);
 $("shareGo").addEventListener("click", compartirPaginas);
 $("sharePags").addEventListener("keydown", e => { if(e.key === "Enter") compartirPaginas(); });
 $("ftFile").addEventListener("change", ftElegirFoto);
