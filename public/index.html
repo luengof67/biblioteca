@@ -607,6 +607,42 @@
   .lf-row.duda input[type=text]{background:#FFF6E0}
   .lf-row .tag{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--sumi-soft);white-space:nowrap}
   .lf-row.off input[type=text]{color:var(--sumi-soft);text-decoration:line-through}
+  .lf-row .tag.prov{color:var(--prov)}
+  #lfModo{display:flex;width:100%}
+  #lfModo button{flex:1}
+  .pf-card{border:1px solid var(--steel-2);border-radius:10px;background:#fff;margin-bottom:14px;overflow:hidden}
+  .pf-card.hecho{border-color:#2F7A47;box-shadow:0 0 0 2px color-mix(in srgb, #2F7A47 18%, transparent)}
+  .pf-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:11px 14px;background:var(--ink);color:#fff}
+  .pf-n{flex:1;min-width:160px;font-weight:800;font-size:15px}
+  .pf-n small{display:block;font-weight:500;font-size:12px;color:#9FBDC0;margin-top:2px}
+  .pf-h select{max-width:210px;padding:6px 8px;border-radius:6px;border:0;font:inherit;font-size:13px}
+  .pf-l{display:grid;grid-template-columns:22px 92px 1fr;gap:8px;align-items:center;padding:6px 14px;border-top:1px dotted var(--line)}
+  .pf-l:first-child{border-top:0}
+  .pf-l input[type=checkbox]{width:19px;height:19px;accent-color:var(--frio)}
+  .pf-l input.q,.pf-l input.n{width:100%;min-width:0;padding:7px 9px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:14px;background:#fff}
+  .pf-l input.q{text-align:center}
+  .pf-l.off input.q,.pf-l.off input.n{color:var(--sumi-soft);text-decoration:line-through}
+  .pf-m{grid-column:3;font-size:11.5px;color:var(--sumi-soft);margin-top:-3px}
+  .pf-m b{color:var(--frio);font-weight:700}
+  .pf-pie{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--steel-2);background:var(--washi-2)}
+  .pf-pie label{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--sumi-soft)}
+  .pf-pie input{width:150px;padding:6px 9px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:14px;text-transform:none;letter-spacing:0;font-weight:400;color:var(--sumi)}
+  .pf-tot{margin-left:auto;font-weight:800}
+  .pf-msg{padding:0 14px 4px}
+  .pf-msg summary{cursor:pointer;font-size:12.5px;color:var(--frio);font-weight:700;padding:8px 0}
+  .pf-msg textarea{width:100%;min-height:150px;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13.5px}
+  .pf-acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;padding:10px 14px 12px}
+  .pf-acts button{padding:9px 14px;font-size:12px}
+  .pf-ok{padding:0 14px 12px;font-size:13px;font-weight:700;color:#2F7A47}
+  .pf-ok:empty{display:none}
+  .pf-prep{background:color-mix(in srgb, #2F7A47 7%, #fff)}
+  .pf-prep h4{color:#2F7A47}
+  .pf-prow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px dotted var(--line);font-size:14px}
+  .pf-prow:first-of-type{border-top:0}
+  .pf-prow>div{flex:1;min-width:180px}
+  .pf-prow .sub{font-size:12px;color:var(--sumi-soft);margin-top:2px}
+  .pf-prow button{padding:8px 12px;font-size:12px}
+  @media (max-width:560px){ .pf-l{grid-template-columns:22px 70px 1fr} .pf-h select{max-width:100%;width:100%} }
 
   /* Acceso */
   .auth{background:var(--steel)}
@@ -940,6 +976,7 @@
     <div class="mbody">
       <div id="lfLeyendo" class="lc-vacia">Leyendo la hoja…</div>
       <div id="lfRevisar" class="hidden">
+        <div class="seg" id="lfModo"><button data-m="lista">A la lista de la compra</button><button data-m="pedidos">Pedidos por proveedor</button></div>
         <div class="field"><label for="lfCentro">Centro</label><select id="lfCentro"></select></div>
         <div class="hint" style="margin-bottom:8px">Revisa lo leído: corrige lo que haga falta y desmarca lo que no quieras añadir. En amarillo, lo que no se leía bien.</div>
         <div class="lc-list" id="lfList"></div>
@@ -949,6 +986,27 @@
     <div class="mfoot">
       <button class="btn-ghost" data-close>Cancelar</button>
       <button class="btn-save" id="lfAdd" disabled>Añadir a la lista</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: pedidos por proveedor sacados de la hoja -->
+<div class="overlay" id="pfOverlay">
+  <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="pfTitle">
+    <div class="mhead">
+      <h2 id="pfTitle">Pedidos de la hoja</h2>
+      <button class="close" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="mbody">
+      <div class="row2">
+        <div class="field"><label for="pfCentro">Pedido para</label><select id="pfCentro"></select></div>
+        <div class="field" style="align-self:end"><button type="button" class="ojo" data-ojo>Ocultar importes</button></div>
+      </div>
+      <div class="hint" style="margin-bottom:12px">Un pedido por proveedor. Mándalo por WhatsApp o déjalo guardado en su ficha para enviarlo más tarde. Lo que coincide con los productos de la ficha sale con su precio.</div>
+      <div id="pfList"></div>
+    </div>
+    <div class="mfoot">
+      <button class="btn-save" data-close>Hecho</button>
     </div>
   </div>
 </div>
@@ -1164,7 +1222,8 @@ if(activeCentro!=="todos" && !CENTROS.some(c=>c.id===activeCentro)) activeCentro
 let query_ = "";
 let unsub = null;
 let unsubPed = null;
-let PEDIDOS = [];
+let PEDIDOS = [];      // enviados (historial)
+let PREPARADOS = [];   // preparados en la ficha, aún sin enviar
 let unsubLista = null;
 let LISTA = [];
 function pararSuscripciones(){
@@ -1246,9 +1305,12 @@ function subscribeDocs(user){
   // Pedidos hechos (historial)
   if(unsubPed) unsubPed();
   unsubPed = onSnapshot(query(collection(db, "pedidos"), orderBy("createdAt", "desc")), { includeMetadataChanges:false }, snap => {
-    PEDIDOS = snap.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:"estimate" }) }));
+    const todos = snap.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:"estimate" }) }));
+    PEDIDOS = todos.filter(p => p.estado !== "preparado");
+    PREPARADOS = todos.filter(p => p.estado === "preparado");
     if($("histOverlay").classList.contains("show")) renderHist();
-  }, () => { PEDIDOS = []; });
+    renderHoy();
+  }, () => { PEDIDOS = []; PREPARADOS = []; });
   // Lista de la compra (compartida, en tiempo real)
   if(unsubLista) unsubLista();
   unsubLista = onSnapshot(query(collection(db, "compra"), orderBy("createdAt", "asc")), { includeMetadataChanges:false }, snap => {
@@ -2039,6 +2101,11 @@ function openViewer(id){
   on("print-one", () => printOne(d.id));
   on("pedido", () => abrirPedido(d.id));
   on("historial", () => abrirHistorial(d.id));
+  on("prep-abrir", e => abrirPedido(d.id, PREPARADOS.find(p => p.id === e.currentTarget.dataset.id)));
+  on("prep-del", async e => {
+    if(!confirm("¿Descartar este pedido preparado?")) return;
+    try{ await deleteDoc(doc(db, "pedidos", e.currentTarget.dataset.id)); toast("Pedido descartado"); openViewer(d.id); }catch(err){ alert("No se pudo descartar."); }
+  });
   on("print-rec", () => printReceta(d.id, (VS && VS.factor) || 1));
   on("convertir", e => convertirPdf(d, e.currentTarget));
   on("print-file", () => printFile());
@@ -2245,7 +2312,18 @@ async function reducirFoto(f, lado = 2000){
   if(bmp.close) bmp.close();
   return c.toDataURL("image/jpeg", 0.85);
 }
-let LF = [];   // [{ t, ok, duda, ya, marcada }]
+let LF = [];   // [{ t, t0, q, n, prov, notas, ok, duda, ya, marcada }]
+let LF_MODO = "lista";
+const provFichas = () => DOCS.filter(d => d.cat === "proveedores").sort((a,b) => a.title.localeCompare(b.title, "es"));
+/* Ficha de proveedor que corresponde a lo escrito en la hoja ("Makro", "frutas paco"…). */
+function buscarProv(nombre){
+  const n = norm(nombre).trim(); if(!n) return null;
+  const ps = provFichas(), pal = t => norm(t).split(/[^a-z0-9]+/).filter(w => w.length >= 4);
+  return ps.find(d => norm(d.title).trim() === n)
+      || ps.find(d => { const t = norm(d.title).trim(); return n.length >= 3 && (t.includes(n) || n.includes(t)); })
+      || ps.find(d => { const a = pal(d.title), b = pal(n); return a.length && b.length && a.some(w => b.includes(w)); })
+      || null;
+}
 async function listaDesdeFoto(){
   const f = $("listaFotoFile").files[0]; $("listaFotoFile").value = "";
   if(!f) return;
@@ -2253,28 +2331,43 @@ async function listaDesdeFoto(){
   $("lfAdd").disabled = true; $("lfAdd").textContent = "Añadir a la lista";
   show("lfOverlay");
   try{
-    const r = await llamarLector("/compra", { imagen: await reducirFoto(f), tipo:"image/jpeg" });
+    const r = await llamarLector("/compra", { imagen: await reducirFoto(f), tipo:"image/jpeg",
+      proveedores: provFichas().map(d => d.title).slice(0, 200) });
     const yaHay = new Set(LISTA.filter(it => !it.hecho).map(it => norm(it.t)));
     LF = r.lineas.map(l => {
-      const t = [l.cantidad, l.producto].filter(Boolean).join(" ") + (l.notas ? ` · ${l.notas}` : "");
+      const prov = l.proveedor || "", nota = [prov, l.notas].filter(Boolean).join(", ");
+      const t = [l.cantidad, l.producto].filter(Boolean).join(" ") + (nota ? ` · ${nota}` : "");
       const ya = yaHay.has(norm(t)) || yaHay.has(norm(l.producto));
-      return { t, ok: !l.marcada && !ya, duda: /\(\?\)/.test(t), ya, marcada: l.marcada };
+      return { t, t0:t, q:l.cantidad || "", n:l.producto, prov, notas:l.notas || "", ok:false, duda: /\(\?\)/.test(t), ya, marcada: l.marcada };
     });
+    // Si casi todo lleva proveedor, lo normal es hacer pedidos; si no, pasarlo a la lista.
+    LF_MODO = LF.filter(l => l.prov).length * 2 >= LF.length ? "pedidos" : "lista";
     const sel = $("lfCentro");
     sel.innerHTML = [...CENTROS, { id:AMBOS, name:"Los dos" }].map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join("");
     sel.value = r.centro || (listaCentroSel() === "todos" ? AMBOS : listaCentroSel());
     $("lfLeyendo").classList.add("hidden"); $("lfRevisar").classList.remove("hidden");
-    pintarLF();
+    modoLF(LF_MODO);
   }catch(e){
     $("lfLeyendo").classList.add("hidden");
     $("lfErr").textContent = e instanceof AvisoUsuario ? e.message : "No se pudo leer la foto.";
   }
 }
+function modoLF(m){
+  LF_MODO = m;
+  LF.forEach(l => { l.ok = !l.marcada && (m === "pedidos" || !l.ya); });
+  $("lfModo").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
+  pintarLF();
+}
+function tagLF(l){
+  if(l.marcada) return `<span class="tag">Marcada ✓</span>`;
+  if(LF_MODO === "pedidos"){ const d = buscarProv(l.prov); return `<span class="tag prov">${escapeHtml(d ? d.title : l.prov || "Sin proveedor")}</span>`; }
+  return l.ya ? `<span class="tag">Ya en la lista</span>` : "";
+}
 function pintarLF(){
   $("lfList").innerHTML = LF.map((l,i) => `<div class="lf-row ${l.duda ? "duda" : ""} ${l.ok ? "" : "off"}" data-i="${i}">
       <input type="checkbox" ${l.ok ? "checked" : ""} aria-label="Añadir">
       <input type="text" value="${escapeHtml(l.t)}" maxlength="200">
-      ${l.ya ? `<span class="tag">Ya en la lista</span>` : l.marcada ? `<span class="tag">Marcada ✓</span>` : ""}
+      ${tagLF(l)}
     </div>`).join("");
   $("lfList").querySelectorAll(".lf-row").forEach(row => {
     const l = LF[+row.dataset.i];
@@ -2286,7 +2379,8 @@ function pintarLF(){
 function contarLF(){
   const n = LF.filter(l => l.ok && l.t.trim()).length;
   $("lfAdd").disabled = !n;
-  $("lfAdd").textContent = n ? `Añadir ${n} a la lista` : "Añadir a la lista";
+  $("lfAdd").textContent = LF_MODO === "pedidos" ? (n ? `Preparar pedidos (${n})` : "Preparar pedidos")
+                                               : (n ? `Añadir ${n} a la lista` : "Añadir a la lista");
 }
 function añadirLF(){
   const c = $("lfCentro").value, por = (auth.currentUser && auth.currentUser.email) || "";
@@ -2294,7 +2388,159 @@ function añadirLF(){
   nuevas.forEach(l => addDoc(collection(db, "compra"), { t:l.t.trim().slice(0,200), c, hecho:false, por, createdAt:serverTimestamp() }).catch(()=>{}));
   closeOverlay("lfOverlay");
   if(c !== AMBOS && listaCentroSel() !== "todos" && listaCentroSel() !== c){ $("listaCentro").value = c; renderLista(); }
-  toast(`${nuevas.length} cosas añadidas a la lista`);
+  toast(nuevas.length === 1 ? "1 cosa añadida a la lista" : `${nuevas.length} cosas añadidas a la lista`);
+}
+
+/* ---- De la hoja a pedidos por proveedor ---- */
+let PF = null;   // { centro, grupos:[{ d, nombre, lineas:[{ q, n, nota, on }], entrega, msg, via, savedId }] }
+/* Producto de la ficha que corresponde a lo escrito ("cebolla" → "Cebolla blanca saco 10 kg"). */
+function productoDe(d, n){
+  const ps = (d && d.productos) || [], t = norm(n).split(/[^a-z0-9]+/).filter(w => w.length >= 3);
+  if(!t.length) return -1;
+  let best = -1, bl = 1e9;
+  ps.forEach((p,i) => { const pn = norm(p.n); if(t.every(w => pn.includes(w)) && pn.length < bl){ best = i; bl = pn.length; } });
+  return best;
+}
+function prepararPedidos(){
+  const grupos = new Map();
+  LF.filter(l => l.ok && l.t.trim()).forEach(l => {
+    const editada = l.t !== l.t0;
+    const lin = editada ? { q:"", n:l.t.split(" · ")[0].trim(), nota:"", on:true } : { q:l.q, n:l.n, nota:l.notas, on:true };
+    const d = buscarProv(l.prov);
+    const k = d ? d.id : l.prov ? "?" + norm(l.prov) : "";
+    if(!grupos.has(k)) grupos.set(k, { d, nombre: d ? d.title : l.prov, lineas:[], entrega: d ? proximaEntrega(d.dias) : "", msg:"", via:"", savedId:null });
+    grupos.get(k).lineas.push(lin);
+  });
+  const orden = g => g.d ? 0 : g.nombre ? 1 : 2;
+  const c = $("lfCentro").value;
+  PF = { centro: CENTROS.some(x => x.id === c) ? c : activeCentro !== "todos" ? activeCentro : CENTROS[0].id,
+         grupos: [...grupos.values()].sort((a,b) => orden(a) - orden(b) || (a.nombre||"").localeCompare(b.nombre||"", "es")) };
+  PF.grupos.forEach(g => g.msg = msgGrupo(g));
+  $("pfCentro").innerHTML = CENTROS.map(x => `<option value="${x.id}">${escapeHtml(x.name)}</option>`).join("");
+  $("pfCentro").value = PF.centro;
+  closeOverlay("lfOverlay");
+  pintarPF();
+  aplicarVerImportes();
+  show("pfOverlay");
+}
+/* Líneas del pedido de un proveedor, con el formato del historial de pedidos. */
+function datosGrupo(g){
+  const lineas = [], extra = [];
+  g.lineas.filter(l => l.on && (l.q.trim() || l.n.trim())).forEach(l => {
+    const i = g.d ? productoDe(g.d, l.n) : -1;
+    if(i >= 0 && l.q.trim()){
+      const p = g.d.productos[i], imp = importeLinea(l.q, p.p);
+      lineas.push({ n:p.n, f:p.f || "", q:l.q.trim(), p:p.p || "", imp: imp == null ? null : Math.round(imp*100)/100, ...(l.nota ? { nota:l.nota } : {}) });
+    }else extra.push([l.q.trim(), l.n.trim()].filter(Boolean).join(" ") + (l.nota ? ` (${l.nota})` : ""));
+  });
+  const total = Math.round(lineas.reduce((s,l) => s + (l.imp||0), 0)*100)/100;
+  return { lineas, extra, total, sinPrecio: lineas.filter(l => l.imp == null).length + extra.length };
+}
+function msgGrupo(g){
+  const v = datosGrupo(g);
+  const ls = [...v.lineas.map(l => `- ${l.q} · ${l.n}${l.f ? ` (${l.f})` : ""}${l.nota ? ` — ${l.nota}` : ""}`), ...v.extra.map(x => `- ${x}`)];
+  const saludo = g.d && g.d.contact ? `Hola ${g.d.contact.split(/\s+/)[0]},` : "Hola,";
+  return `${saludo} pedido para ${centroName(PF.centro)}${g.entrega.trim() ? ` (entrega ${g.entrega.trim()})` : ""}:\n\n${ls.join("\n") || "- "}\n\nGracias.`;
+}
+const VIA_TXT = { wa:"Enviado por WhatsApp", mail:"Abierto en el correo", copiar:"Copiado", preparado:"Guardado en la ficha: listo para enviar" };
+function pintarPF(){
+  if(!PF.grupos.length){ $("pfList").innerHTML = `<div class="lc-vacia">No queda ningún pedido por preparar.</div>`; return; }
+  const ops = provFichas();
+  $("pfList").innerHTML = PF.grupos.map((g,gi) => {
+    const d = g.d, wa = d && waNumber(d.phone);
+    const info = d ? [(d.dias||[]).length ? `Reparte ${d.dias.join(" ")}` : "", d.horaLimite ? `pedir antes de ${d.horaLimite}` : "", d.minimo ? `mínimo ${d.minimo}` : "",
+                      !wa ? "sin móvil para WhatsApp" : ""].filter(Boolean).join(" · ")
+                   : g.nombre ? "No tiene ficha: elige el proveedor o copia el pedido" : "Elige a qué proveedor va";
+    return `<div class="pf-card ${g.via ? "hecho" : ""}" data-g="${gi}">
+      <div class="pf-h">
+        <div class="pf-n">${escapeHtml(d ? d.title : g.nombre || "Sin proveedor")}<small>${escapeHtml(info)}</small></div>
+        <select data-prov aria-label="Proveedor"><option value="">${d ? "Cambiar proveedor…" : "Elegir proveedor…"}</option>${ops.map(o => `<option value="${o.id}" ${d && d.id === o.id ? "selected" : ""}>${escapeHtml(o.title)}</option>`).join("")}</select>
+      </div>
+      <div>${g.lineas.map((l,li) => `<div class="pf-l ${l.on ? "" : "off"}" data-l="${li}">
+          <input type="checkbox" ${l.on ? "checked" : ""} aria-label="Pedir">
+          <input class="q" value="${escapeHtml(l.q)}" placeholder="Cant." aria-label="Cantidad">
+          <input class="n" value="${escapeHtml(l.n)}" aria-label="Producto">
+          <div class="pf-m"></div>
+        </div>`).join("")}</div>
+      <div class="pf-pie"><label>Entrega <input data-entrega value="${escapeHtml(g.entrega)}" placeholder="Ej. jueves 12/11"></label><span class="pf-tot imp"></span></div>
+      <details class="pf-msg"><summary>Ver o retocar el mensaje</summary><textarea data-msg>${escapeHtml(g.msg)}</textarea></details>
+      <div class="pf-acts">
+        ${!d ? `<button class="btn-ghost" data-act="lista">Pasar a la lista de la compra</button>` : ""}
+        <button class="btn-ghost" data-act="copiar">Copiar</button>
+        ${d && d.email ? `<button class="btn-ghost" data-act="mail">Correo</button>` : ""}
+        ${d ? `<button class="btn-ghost" data-act="preparado">Dejar en su ficha</button>` : ""}
+        ${wa ? `<button class="btn-save btn-wa" data-act="wa">WhatsApp</button>` : ""}
+      </div>
+      <div class="pf-ok">${g.via ? "✓ " + VIA_TXT[g.via] : ""}</div>
+    </div>`;
+  }).join("");
+  $("pfList").querySelectorAll(".pf-card").forEach(card => {
+    const g = PF.grupos[+card.dataset.g];
+    const cambio = () => { g.msg = msgGrupo(g); card.querySelector("[data-msg]").value = g.msg; refrescarPF(card, g); };
+    card.querySelectorAll(".pf-l").forEach(row => {
+      const l = g.lineas[+row.dataset.l];
+      row.querySelector("input[type=checkbox]").addEventListener("change", e => { l.on = e.target.checked; row.classList.toggle("off", !l.on); cambio(); });
+      row.querySelector("input.q").addEventListener("input", e => { l.q = e.target.value; cambio(); });
+      row.querySelector("input.n").addEventListener("input", e => { l.n = e.target.value; l.nota = ""; cambio(); });
+    });
+    card.querySelector("[data-entrega]").addEventListener("input", e => { g.entrega = e.target.value; cambio(); });
+    card.querySelector("[data-msg]").addEventListener("input", e => { g.msg = e.target.value; });
+    card.querySelector("[data-prov]").addEventListener("change", e => cambiarProvPF(g, e.target.value));
+    card.querySelectorAll("[data-act]").forEach(b => b.addEventListener("click", () => accionPF(g, b.dataset.act)));
+    refrescarPF(card, g);
+  });
+}
+function refrescarPF(card, g){
+  card.querySelectorAll(".pf-l").forEach(row => {
+    const l = g.lineas[+row.dataset.l], i = g.d ? productoDe(g.d, l.n) : -1, m = row.querySelector(".pf-m");
+    if(i < 0){ m.textContent = g.d ? "No está entre sus productos: irá como texto" : ""; return; }
+    const p = g.d.productos[i], imp = l.q.trim() ? importeLinea(l.q, p.p) : null;
+    m.innerHTML = `<b>${escapeHtml(p.n)}</b>${p.f ? ` · ${escapeHtml(p.f)}` : ""}${p.p ? ` · <span class="imp">${escapeHtml(p.p)}${imp != null ? ` → ${eur(imp)}` : ""}</span>` : ""}`;
+  });
+  const v = datosGrupo(g);
+  card.querySelector(".pf-tot").textContent = v.total ? `Estimado ${eur(v.total)}${v.sinPrecio ? ` + ${v.sinPrecio} sin precio` : ""}` : "";
+  const vacio = !v.lineas.length && !v.extra.length;
+  card.querySelectorAll("[data-act]").forEach(b => b.disabled = vacio);
+}
+function cambiarProvPF(g, id){
+  const d = DOCS.find(x => x.id === id); if(!d) return;
+  const otro = PF.grupos.find(x => x !== g && x.d && x.d.id === id);
+  if(otro){ otro.lineas.push(...g.lineas); otro.msg = msgGrupo(otro); PF.grupos.splice(PF.grupos.indexOf(g), 1); }
+  else { g.d = d; g.nombre = d.title; g.entrega = proximaEntrega(d.dias); g.via = ""; g.savedId = null; g.msg = msgGrupo(g); }
+  pintarPF();
+}
+function guardarPF(g, via){
+  const v = datosGrupo(g);
+  const data = { provId:g.d.id, prov:g.d.title, centro:PF.centro, entrega:g.entrega.trim(), entregaISO:entregaISO(g.entrega),
+    lineas:v.lineas, extra:v.extra, total:v.total, sinPrecio:v.sinPrecio,
+    via: via === "preparado" ? "" : via, estado: via === "preparado" ? "preparado" : "enviado", origen:"hoja",
+    por:(auth.currentUser && auth.currentUser.email) || "" };
+  try{
+    if(g.savedId) updateDoc(doc(db, "pedidos", g.savedId), data).catch(()=>{});
+    else { data.createdAt = serverTimestamp(); const ref = doc(collection(db, "pedidos")); g.savedId = ref.id; setDoc(ref, data).catch(()=>{}); }
+  }catch(e){ console.warn("No se pudo guardar el pedido", e); }
+}
+function accionPF(g, act){
+  if(act === "lista"){
+    const por = (auth.currentUser && auth.currentUser.email) || "";
+    const ls = g.lineas.filter(l => l.on && l.n.trim());
+    ls.forEach(l => addDoc(collection(db, "compra"), { t:([l.q.trim(), l.n.trim()].filter(Boolean).join(" ") + (l.nota ? ` · ${l.nota}` : "")).slice(0,200),
+      c:PF.centro, hecho:false, por, createdAt:serverTimestamp() }).catch(()=>{}));
+    PF.grupos.splice(PF.grupos.indexOf(g), 1);
+    toast(ls.length === 1 ? "1 cosa añadida a la lista de la compra" : `${ls.length} cosas añadidas a la lista de la compra`);
+    pintarPF(); return;
+  }
+  const txt = g.msg;
+  if(act === "copiar") navigator.clipboard.writeText(txt).then(() => toast("Pedido copiado")).catch(() => toast("No se pudo copiar: ábrelo en «Ver o retocar el mensaje»"));
+  if(act === "wa") window.open(`https://wa.me/${waNumber(g.d.phone)}?text=${encodeURIComponent(txt)}`, "_blank", "noopener");
+  if(act === "mail"){
+    const asunto = `Pedido ${centroName(PF.centro)}${g.entrega.trim() ? " · " + g.entrega.trim() : ""}`;
+    window.location.href = `mailto:${encodeURIComponent(g.d.email)}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(txt)}`;
+  }
+  if(!g.d) return;                       // sin ficha: solo se copia
+  guardarPF(g, act); g.via = act;
+  if(act === "preparado") toast(`Guardado en la ficha de ${g.d.title}`);
+  pintarPF();
 }
 
 /* Hoja en blanco para apuntar a mano en cocina y pasarla luego a la app.
@@ -2656,7 +2902,7 @@ function proximaEntrega(dias){
   return "";
 }
 let PED = null;   // { d, cant:{i:texto} }
-function abrirPedido(id){
+function abrirPedido(id, prep = null){
   const d = DOCS.find(x => x.id === id); if(!d) return;
   closeOverlay("viewOverlay");   // el pedido sustituye a la ficha (así Escape y el fondo funcionan bien)
   PED = { d, cant:{}, savedId:null };
@@ -2686,6 +2932,21 @@ function abrirPedido(id){
   }));
   $("pedMail").classList.toggle("hidden", !d.email);
   $("pedWa").classList.toggle("hidden", !waNumber(d.phone));
+  if(prep){   // pedido preparado desde la hoja: se rellena y, al enviarlo, deja de estar pendiente
+    PED.savedId = prep.id;
+    if([...$("pedCentro").options].some(o => o.value === prep.centro)) $("pedCentro").value = prep.centro;
+    if(prep.entrega) $("pedEntrega").value = prep.entrega;
+    const extra = [...(prep.extra || [])];
+    (prep.lineas || []).forEach(l => {
+      const i = ps.findIndex(p => p.n === l.n && (p.f||"") === (l.f||""));
+      const q = l.q + (l.nota ? ` (${l.nota})` : "");
+      if(i < 0){ extra.push(`${q} ${l.n}`); return; }
+      PED.cant[i] = q;
+      const inp = $("pedList").querySelector(`input[data-i="${i}"]`);
+      if(inp){ inp.value = q; inp.closest(".ped-row").classList.add("on"); }
+    });
+    $("pedExtra").value = extra.join("\n");
+  }
   componerPedido();
   aplicarVerImportes();
   show("pedOverlay");
@@ -2789,7 +3050,7 @@ function guardarPedido(via){
   const { lineas, extra, total, sinPrecio } = lineasPedido();
   const data = { provId:d.id, prov:d.title, centro:$("pedCentro").value,
     entrega:$("pedEntrega").value.trim(), entregaISO:entregaISO($("pedEntrega").value),
-    lineas, extra, total, sinPrecio, via,
+    lineas, extra, total, sinPrecio, via, estado:"enviado",
     por:(auth.currentUser && auth.currentUser.email) || "" };
   try{
     if(PED.savedId){
@@ -2920,9 +3181,16 @@ function imprimirDia(iso, ps){
 
 /* Últimos pedidos en la ficha del proveedor. */
 function pedidosFichaHtml(d){
+  const prep = PREPARADOS.filter(p => p.provId === d.id);
+  const prepHtml = !prep.length ? "" : `<div class="psec pf-prep"><h4>Pedido preparado, sin enviar <span class="n">${prep.length}</span></h4>
+    ${prep.map(p => { const ls = [...(p.lineas||[]).map(l => `${l.q} ${l.n}`), ...(p.extra||[])];
+      return `<div class="pf-prow"><div><b>${ls.length} línea${ls.length===1?"":"s"}</b> · ${escapeHtml(centroShort(p.centro))}${p.entrega ? ` · entrega ${escapeHtml(p.entrega)}` : ""}
+          <div class="sub">${escapeHtml(ls.slice(0,4).join(", "))}${ls.length > 4 ? "…" : ""}</div></div>
+        <button class="btn-ghost" data-act="prep-del" data-id="${p.id}">Descartar</button>
+        <button class="btn-save btn-wa" data-act="prep-abrir" data-id="${p.id}">Revisar y enviar</button></div>`; }).join("")}</div>`;
   const ps = PEDIDOS.filter(p => p.provId === d.id).sort(ordenPedidos);
-  if(!ps.length) return "";
-  return `<div class="psec"><h4>Últimos pedidos <span class="n">${ps.length}</span></h4>
+  if(!ps.length) return prepHtml;
+  return prepHtml + `<div class="psec"><h4>Últimos pedidos <span class="n">${ps.length}</span></h4>
     <div class="hist">${ps.slice(0,5).map(p => { const n = (p.lineas||[]).length + (p.extra||[]).length;
       return `<div class="hrow" style="cursor:default"><div class="fe">${fechaPedido(p).tit}</div>
         <div class="pv">${n} línea${n===1?"":"s"}<small>${escapeHtml(centroShort(p.centro))}</small></div>
@@ -2936,11 +3204,14 @@ function renderHoy(){
   const provs = DOCS.filter(d => d.cat === "proveedores" && centroVisible(d));
   const reparte = provs.filter(d => (d.dias||[]).includes(HOY));
   const pedir = provs.filter(d => (d.dias||[]).includes(MANANA));
-  const visible = (activeCat === "todas" || activeCat === "proveedores") && !query_.trim() && (reparte.length || pedir.length);
+  const prep = [...new Map(PREPARADOS.filter(p => activeCentro === "todos" || p.centro === activeCentro)
+    .map(p => [p.provId, DOCS.find(d => d.id === p.provId)]).filter(x => x[1])).values()];
+  const visible = (activeCat === "todas" || activeCat === "proveedores") && !query_.trim() && (reparte.length || pedir.length || prep.length);
   el.classList.toggle("hidden", !visible);
   if(!visible){ el.innerHTML = ""; return; }
   const chip = (d, extra) => `<button class="hp" data-id="${d.id}">${escapeHtml(d.title)}${extra ? `<small>${escapeHtml(extra)}</small>` : ""}</button>`;
   el.innerHTML =
+    (prep.length ? `<div class="hl"><span class="ht">Pedidos preparados sin enviar</span><div class="hc">${prep.map(d => chip(d, "")).join("")}</div></div>` : "") +
     (pedir.length ? `<div class="hl"><span class="ht">Pedir hoy · llega ${DIAS_LARGO[MANANA]}</span><div class="hc">${pedir.map(d => chip(d, d.horaLimite ? "antes de " + d.horaLimite : "")).join("")}</div></div>` : "") +
     (reparte.length ? `<div class="hl"><span class="ht">Reparten hoy</span><div class="hc">${reparte.map(d => chip(d, "")).join("")}</div></div>` : "");
   el.querySelectorAll(".hp").forEach(b => b.addEventListener("click", () => openViewer(b.dataset.id)));
@@ -4024,7 +4295,7 @@ function closeOverlay(id){
   if(id==="impOverlay"){ IMP.editId = null; }
   if(id==="cpOverlay" && CP && !$("cpLogin").classList.contains("hidden")) CP.after = null;
 }
-function closeAllOverlays(){ ["lfOverlay","listaOverlay","cpOverlay","cpProvOverlay","pedOverlay","histOverlay","ftOverlay","shareOverlay","addOverlay","viewOverlay","impOverlay"].forEach(closeOverlay); }
+function closeAllOverlays(){ ["pfOverlay","lfOverlay","listaOverlay","cpOverlay","cpProvOverlay","pedOverlay","histOverlay","ftOverlay","shareOverlay","addOverlay","viewOverlay","impOverlay"].forEach(closeOverlay); }
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click", e=>closeOverlay(e.target.closest(".overlay").id)));
 // Cerrar pinchando fuera solo si el clic EMPIEZA y TERMINA fuera del recuadro
 // (al seleccionar texto y soltar el ratón fuera no se cierra). Los formularios no se cierran pinchando fuera.
@@ -4088,7 +4359,9 @@ $("listaLimpiar").addEventListener("click", limpiarLista);
 $("listaEnviar").addEventListener("click", enviarLista);
 $("listaHoja").addEventListener("click", imprimirHojaLista);
 $("listaFotoFile").addEventListener("change", listaDesdeFoto);
-$("lfAdd").addEventListener("click", añadirLF);
+$("lfAdd").addEventListener("click", () => LF_MODO === "pedidos" ? prepararPedidos() : añadirLF());
+$("lfModo").querySelectorAll("button").forEach(b => b.addEventListener("click", () => modoLF(b.dataset.m)));
+$("pfCentro").addEventListener("change", e => { PF.centro = e.target.value; PF.grupos.forEach(g => g.msg = msgGrupo(g)); pintarPF(); });
 $("shareGo").addEventListener("click", compartirPaginas);
 $("sharePags").addEventListener("keydown", e => { if(e.key === "Enter") compartirPaginas(); });
 $("ftFile").addEventListener("change", ftElegirFoto);

@@ -6,7 +6,7 @@
 //   GET  /estado   → { ok, ia }            (sin sesión: solo dice si la IA está configurada)
 //   POST /extraer  { url, ia }             → { receta, metodo, aviso }  |  { receta:null, texto, meta }
 //   POST /texto    { texto }               → { receta, metodo:"ia" }   (solo con IA)
-//   POST /compra   { imagen, tipo }        → { centro, lineas:[{ producto, cantidad, notas, marcada }] }
+//   POST /compra   { imagen, tipo, proveedores? } → { centro, lineas:[{ producto, cantidad, proveedor, notas, marcada }] }
 //                                            Lee la hoja de la lista de la compra rellenada a mano (solo con IA)
 //   POST /tabla    { imagen, tipo }        → { documento:{ titulo, tablas:[{ titulo, columnas, rellenar, filas }] } }
 //                                            Lee las tablas de una foto (lista de productos, tarifa, hoja de
@@ -677,23 +677,26 @@ function base64(bytes) {
 
 
 /* ==================== HOJA DE LA COMPRA (a mano) → LISTA ==================== */
-async function compraDesdeFoto({ imagen, tipo } = {}, env) {
+async function compraDesdeFoto({ imagen, tipo, proveedores } = {}, env) {
   if (!env.ANTHROPIC_API_KEY) throw new Aviso("Para leer fotos hace falta activar la IA del lector (secreto ANTHROPIC_API_KEY en Cloudflare).");
   const datos = String(imagen || "").replace(/^data:[^,]*,/, "");
   if (!datos) throw new Aviso("Falta la foto.");
   if (datos.length > MAX_IMAGEN * 1.37) throw new Aviso("La foto es demasiado grande. Prueba con otra o recórtala.");
   const media = TIPOS_IMAGEN.includes(tipo) ? tipo : "image/jpeg";
+  const conocidos = (Array.isArray(proveedores) ? proveedores : []).map(x => recortar(limpiar(String(x ?? "")), 80)).filter(Boolean).slice(0, 200);
   const instr = `La foto es una hoja de "Lista de la compra" de una cocina profesional, normalmente rellenada A MANO.
 Tiene líneas numeradas con: casilla ✓, Producto, Cantidad y Notas / proveedor. Arriba puede tener "Centro" con casillas Guadiana / Cumbria.
 Devuelve SOLO este JSON:
 {
   "centro": "guadiana" | "hotel2" | "",
-  "lineas": [ { "producto": "Cebolla", "cantidad": "5 kg", "notas": "Makro", "marcada": false } ]
+  "lineas": [ { "producto": "Cebolla", "cantidad": "5 kg", "proveedor": "Makro", "notas": "", "marcada": false } ]
 }
 Normas:
 - Una entrada por cada línea con algo escrito en Producto, en el orden de la hoja. Ignora las líneas vacías.
 - Lee la letra a mano con cuidado; corrige solo faltas evidentes de productos de cocina (p. ej. "zebolla" → "cebolla"). No inventes productos ni cantidades.
 - Si una palabra no se entiende, escribe lo que mejor se lea y añade "(?)".
+- La columna "Notas / proveedor" puede traer el proveedor, una nota o las dos cosas. Pon en "proveedor" solo el nombre del proveedor (si lo hay) y en "notas" el resto (p. ej. "bien madura").
+${conocidos.length ? `- Proveedores conocidos: ${conocidos.join(" | ")}. Si lo escrito corresponde a uno de ellos (aunque esté abreviado o mal escrito), pon su nombre EXACTO de esta lista. Si no, pon lo que ponga.\n` : ""}- Si una línea no tiene proveedor pero lleva comillas (") o "idem" debajo de otra, usa el proveedor de la línea de arriba.
 - "marcada": true solo si la casilla ✓ de esa línea está marcada o la línea está tachada.
 - "centro": "guadiana" si está marcado o escrito Guadiana; "hotel2" si es Cumbria; "" si no se sabe.
 - Si no es una lista de la compra ni una lista de productos, responde {"error":"sin lista"}.`;
@@ -725,7 +728,7 @@ Normas:
   if (o.error) throw new Aviso("En la foto no se ha encontrado ninguna lista de la compra.");
   const c = s => recortar(limpiar(String(s ?? "")), 120);
   const lineas = (Array.isArray(o.lineas) ? o.lineas : []).slice(0, 80)
-    .map(l => ({ producto: c(l && l.producto), cantidad: c(l && l.cantidad), notas: c(l && l.notas), marcada: !!(l && l.marcada) }))
+    .map(l => ({ producto: c(l && l.producto), cantidad: c(l && l.cantidad), proveedor: c(l && l.proveedor), notas: c(l && l.notas), marcada: !!(l && l.marcada) }))
     .filter(l => l.producto);
   if (!lineas.length) throw new Aviso("No se ha leído ninguna línea escrita en la hoja.");
   return { centro: ["guadiana", "hotel2"].includes(o.centro) ? o.centro : "", lineas };
