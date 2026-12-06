@@ -6,6 +6,8 @@
 //   GET  /estado   → { ok, ia }            (sin sesión: solo dice si la IA está configurada)
 //   POST /extraer  { url, ia }             → { receta, metodo, aviso }  |  { receta:null, texto, meta }
 //   POST /texto    { texto }               → { receta, metodo:"ia" }   (solo con IA)
+//   POST /compra   { imagen, tipo }        → { centro, lineas:[{ producto, cantidad, notas, marcada }] }
+//                                            Lee la hoja de la lista de la compra rellenada a mano (solo con IA)
 //   POST /tabla    { imagen, tipo }        → { documento:{ titulo, tablas:[{ titulo, columnas, rellenar, filas }] } }
 //                                            Lee las tablas de una foto (lista de productos, tarifa, hoja de
 //                                            pedido…) para montar un documento con casillas de precio (solo con IA)
@@ -59,6 +61,7 @@ export default {
       if (ruta === "/extraer") return json(await extraer(body, env));
       if (ruta === "/texto") return json(await desdeTexto(body, env));
       if (ruta === "/tabla") return json(await tablaDesdeFoto(body, env));
+      if (ruta === "/compra") return json(await compraDesdeFoto(body, env));
       if (ruta === "/menu") return json(await menuDesdeArchivo(body, env, testigoDe(req)));
       return json({ error: "No encontrado" }, 404);
     } catch (e) {
@@ -670,4 +673,60 @@ function base64(bytes) {
   let bin = "";
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
   return btoa(bin);
+}
+
+
+/* ==================== HOJA DE LA COMPRA (a mano) → LISTA ==================== */
+async function compraDesdeFoto({ imagen, tipo } = {}, env) {
+  if (!env.ANTHROPIC_API_KEY) throw new Aviso("Para leer fotos hace falta activar la IA del lector (secreto ANTHROPIC_API_KEY en Cloudflare).");
+  const datos = String(imagen || "").replace(/^data:[^,]*,/, "");
+  if (!datos) throw new Aviso("Falta la foto.");
+  if (datos.length > MAX_IMAGEN * 1.37) throw new Aviso("La foto es demasiado grande. Prueba con otra o recórtala.");
+  const media = TIPOS_IMAGEN.includes(tipo) ? tipo : "image/jpeg";
+  const instr = `La foto es una hoja de "Lista de la compra" de una cocina profesional, normalmente rellenada A MANO.
+Tiene líneas numeradas con: casilla ✓, Producto, Cantidad y Notas / proveedor. Arriba puede tener "Centro" con casillas Guadiana / Cumbria.
+Devuelve SOLO este JSON:
+{
+  "centro": "guadiana" | "hotel2" | "",
+  "lineas": [ { "producto": "Cebolla", "cantidad": "5 kg", "notas": "Makro", "marcada": false } ]
+}
+Normas:
+- Una entrada por cada línea con algo escrito en Producto, en el orden de la hoja. Ignora las líneas vacías.
+- Lee la letra a mano con cuidado; corrige solo faltas evidentes de productos de cocina (p. ej. "zebolla" → "cebolla"). No inventes productos ni cantidades.
+- Si una palabra no se entiende, escribe lo que mejor se lea y añade "(?)".
+- "marcada": true solo si la casilla ✓ de esa línea está marcada o la línea está tachada.
+- "centro": "guadiana" si está marcado o escrito Guadiana; "hotel2" si es Cumbria; "" si no se sabe.
+- Si no es una lista de la compra ni una lista de productos, responde {"error":"sin lista"}.`;
+  let res;
+  try {
+    res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({
+        model: env.MODELO_VISION || env.MODELO || "claude-haiku-5-5",
+        max_tokens: 4000,
+        system: "Transcribes listas de la compra escritas a mano en cocinas profesionales. Respondes SOLO con un objeto JSON válido, sin texto antes ni después.",
+        messages: [{ role: "user", content: [
+          { type: "image", source: { type: "base64", media_type: media, data: datos } },
+          { type: "text", text: instr },
+        ] }],
+      }),
+      signal: AbortSignal.timeout(90000),
+    });
+  } catch { throw new Aviso("La IA no ha respondido a tiempo. Prueba otra vez.", 504); }
+  if (res.status === 401) throw new Aviso("La clave de la IA no es válida. Revísala en Cloudflare.", 502);
+  if (res.status === 429 || res.status === 529) throw new Aviso("La IA está saturada. Prueba en un minuto.", 503);
+  if (!res.ok) throw new Aviso(`La IA ha devuelto un error (${res.status}).`, 502);
+  const data = await res.json();
+  const txt = (data.content || []).map(c => c.text || "").join("");
+  let o;
+  try { o = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1)); }
+  catch { throw new Aviso("No se ha podido leer la hoja. Prueba con una foto más nítida y recta.", 502); }
+  if (o.error) throw new Aviso("En la foto no se ha encontrado ninguna lista de la compra.");
+  const c = s => recortar(limpiar(String(s ?? "")), 120);
+  const lineas = (Array.isArray(o.lineas) ? o.lineas : []).slice(0, 80)
+    .map(l => ({ producto: c(l && l.producto), cantidad: c(l && l.cantidad), notas: c(l && l.notas), marcada: !!(l && l.marcada) }))
+    .filter(l => l.producto);
+  if (!lineas.length) throw new Aviso("No se ha leído ninguna línea escrita en la hoja.");
+  return { centro: ["guadiana", "hotel2"].includes(o.centro) ? o.centro : "", lineas };
 }

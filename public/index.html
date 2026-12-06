@@ -597,6 +597,16 @@
   .lc-item.hecho .tx{text-decoration:line-through;color:var(--sumi-soft)}
   .lc-sec{display:flex;justify-content:space-between;align-items:center;margin:18px 2px 8px;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--sumi-soft)}
   .lc-vacia{padding:28px 14px;text-align:center;color:var(--sumi-soft);font-size:14px}
+  .lc-foto{display:flex;gap:8px;margin:-4px 0 14px}
+  .lc-foto label{flex:1}
+  .lf-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--steel-2)}
+  .lf-row:first-child{border-top:0}
+  .lf-row input[type=checkbox]{width:20px;height:20px;accent-color:var(--frio);flex:0 0 auto}
+  .lf-row input[type=text]{flex:1;min-width:0;padding:8px 10px;border:1px solid transparent;border-radius:6px;font:inherit;font-size:15px;background:transparent}
+  .lf-row input[type=text]:focus{border-color:var(--frio);background:#fff;outline:none}
+  .lf-row.duda input[type=text]{background:#FFF6E0}
+  .lf-row .tag{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--sumi-soft);white-space:nowrap}
+  .lf-row.off input[type=text]{color:var(--sumi-soft);text-decoration:line-through}
 
   /* Acceso */
   .auth{background:var(--steel)}
@@ -902,6 +912,10 @@
         <input id="listaNuevo" type="text" maxlength="200" placeholder="Añadir… (ej. 2 kg de cebolla)" enterkeyhint="done">
         <button class="btn-save" type="submit">Añadir</button>
       </form>
+      <div class="lc-foto">
+        <input id="listaFotoFile" type="file" accept="image/*" class="filein">
+        <label for="listaFotoFile" class="filebtn small"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="4"/></svg>Pasar una hoja escrita a mano (foto)</label>
+      </div>
       <div class="lc-list" id="listaPend"></div>
       <div id="listaHechosBox">
         <div class="lc-sec"><span id="listaHechosTit">Comprado</span><button type="button" class="linkbtn" id="listaLimpiar">Quitar lo tachado</button></div>
@@ -912,6 +926,29 @@
       <button class="btn-ghost" id="listaEnviar">Enviar la lista</button>
       <button class="btn-ghost web-only" id="listaHoja" style="margin-right:auto" title="Plantilla en blanco para rellenar a mano">Hoja para imprimir</button>
       <button class="btn-save" data-close>Hecho</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: revisar lo leído de la hoja de la compra (va después de la lista para quedar encima) -->
+<div class="overlay" id="lfOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="lfTitle">
+    <div class="mhead">
+      <h2 id="lfTitle">Hoja de la compra</h2>
+      <button class="close" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="mbody">
+      <div id="lfLeyendo" class="lc-vacia">Leyendo la hoja…</div>
+      <div id="lfRevisar" class="hidden">
+        <div class="field"><label for="lfCentro">Centro</label><select id="lfCentro"></select></div>
+        <div class="hint" style="margin-bottom:8px">Revisa lo leído: corrige lo que haga falta y desmarca lo que no quieras añadir. En amarillo, lo que no se leía bien.</div>
+        <div class="lc-list" id="lfList"></div>
+      </div>
+      <div class="hint" id="lfErr" style="color:var(--shu);margin-top:10px"></div>
+    </div>
+    <div class="mfoot">
+      <button class="btn-ghost" data-close>Cancelar</button>
+      <button class="btn-save" id="lfAdd" disabled>Añadir a la lista</button>
     </div>
   </div>
 </div>
@@ -2198,6 +2235,68 @@ async function enviarLista(){
   catch(_){ alert(txt); }
 }
 
+/* ---- Pasar la hoja escrita a mano con una foto ---- */
+async function reducirFoto(f, lado = 2000){
+  const bmp = await createImageBitmap(f);
+  const k = Math.min(1, lado / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width*k); c.height = Math.round(bmp.height*k);
+  const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0,0,c.width,c.height); ctx.drawImage(bmp, 0, 0, c.width, c.height);
+  if(bmp.close) bmp.close();
+  return c.toDataURL("image/jpeg", 0.85);
+}
+let LF = [];   // [{ t, ok, duda, ya, marcada }]
+async function listaDesdeFoto(){
+  const f = $("listaFotoFile").files[0]; $("listaFotoFile").value = "";
+  if(!f) return;
+  $("lfErr").textContent = ""; $("lfLeyendo").classList.remove("hidden"); $("lfRevisar").classList.add("hidden");
+  $("lfAdd").disabled = true; $("lfAdd").textContent = "Añadir a la lista";
+  show("lfOverlay");
+  try{
+    const r = await llamarLector("/compra", { imagen: await reducirFoto(f), tipo:"image/jpeg" });
+    const yaHay = new Set(LISTA.filter(it => !it.hecho).map(it => norm(it.t)));
+    LF = r.lineas.map(l => {
+      const t = [l.cantidad, l.producto].filter(Boolean).join(" ") + (l.notas ? ` · ${l.notas}` : "");
+      const ya = yaHay.has(norm(t)) || yaHay.has(norm(l.producto));
+      return { t, ok: !l.marcada && !ya, duda: /\(\?\)/.test(t), ya, marcada: l.marcada };
+    });
+    const sel = $("lfCentro");
+    sel.innerHTML = [...CENTROS, { id:AMBOS, name:"Los dos" }].map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join("");
+    sel.value = r.centro || (listaCentroSel() === "todos" ? AMBOS : listaCentroSel());
+    $("lfLeyendo").classList.add("hidden"); $("lfRevisar").classList.remove("hidden");
+    pintarLF();
+  }catch(e){
+    $("lfLeyendo").classList.add("hidden");
+    $("lfErr").textContent = e instanceof AvisoUsuario ? e.message : "No se pudo leer la foto.";
+  }
+}
+function pintarLF(){
+  $("lfList").innerHTML = LF.map((l,i) => `<div class="lf-row ${l.duda ? "duda" : ""} ${l.ok ? "" : "off"}" data-i="${i}">
+      <input type="checkbox" ${l.ok ? "checked" : ""} aria-label="Añadir">
+      <input type="text" value="${escapeHtml(l.t)}" maxlength="200">
+      ${l.ya ? `<span class="tag">Ya en la lista</span>` : l.marcada ? `<span class="tag">Marcada ✓</span>` : ""}
+    </div>`).join("");
+  $("lfList").querySelectorAll(".lf-row").forEach(row => {
+    const l = LF[+row.dataset.i];
+    row.querySelector("input[type=checkbox]").addEventListener("change", e => { l.ok = e.target.checked; row.classList.toggle("off", !l.ok); contarLF(); });
+    row.querySelector("input[type=text]").addEventListener("input", e => { l.t = e.target.value; });
+  });
+  contarLF();
+}
+function contarLF(){
+  const n = LF.filter(l => l.ok && l.t.trim()).length;
+  $("lfAdd").disabled = !n;
+  $("lfAdd").textContent = n ? `Añadir ${n} a la lista` : "Añadir a la lista";
+}
+function añadirLF(){
+  const c = $("lfCentro").value, por = (auth.currentUser && auth.currentUser.email) || "";
+  const nuevas = LF.filter(l => l.ok && l.t.trim());
+  nuevas.forEach(l => addDoc(collection(db, "compra"), { t:l.t.trim().slice(0,200), c, hecho:false, por, createdAt:serverTimestamp() }).catch(()=>{}));
+  closeOverlay("lfOverlay");
+  if(c !== AMBOS && listaCentroSel() !== "todos" && listaCentroSel() !== c){ $("listaCentro").value = c; renderLista(); }
+  toast(`${nuevas.length} cosas añadidas a la lista`);
+}
+
 /* Hoja en blanco para apuntar a mano en cocina y pasarla luego a la app.
    Si hay cosas pendientes, se pueden imprimir ya escritas arriba. */
 function imprimirHojaLista(){
@@ -2217,7 +2316,7 @@ function imprimirHojaLista(){
     `<div class="lh-datos">${centro}<div><b>Fecha</b><span></span></div><div><b>Apuntado por</b><span></span></div></div>
     <table class="lh-tab"><thead><tr><th></th><th>✓</th><th style="width:52%">Producto</th><th style="width:15%">Cantidad</th><th>Notas / proveedor</th></tr></thead>
     <tbody>${filas}</tbody></table>
-    <div class="lh-pie"><span>Marca ✓ al comprarlo. Pásala a la app: Biblioteca › Lista de la compra.</span><span>Pasado a la app: ☐</span></div>`;
+    <div class="lh-pie"><span>Marca ✓ al comprarlo. Para pasarla a la app: Lista de la compra › «Pasar una hoja escrita a mano (foto)».</span><span>Pasado a la app: ☐</span></div>`;
   imprimir();
 }
 
@@ -3925,7 +4024,7 @@ function closeOverlay(id){
   if(id==="impOverlay"){ IMP.editId = null; }
   if(id==="cpOverlay" && CP && !$("cpLogin").classList.contains("hidden")) CP.after = null;
 }
-function closeAllOverlays(){ ["listaOverlay","cpOverlay","cpProvOverlay","pedOverlay","histOverlay","ftOverlay","shareOverlay","addOverlay","viewOverlay","impOverlay"].forEach(closeOverlay); }
+function closeAllOverlays(){ ["lfOverlay","listaOverlay","cpOverlay","cpProvOverlay","pedOverlay","histOverlay","ftOverlay","shareOverlay","addOverlay","viewOverlay","impOverlay"].forEach(closeOverlay); }
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click", e=>closeOverlay(e.target.closest(".overlay").id)));
 // Cerrar pinchando fuera solo si el clic EMPIEZA y TERMINA fuera del recuadro
 // (al seleccionar texto y soltar el ratón fuera no se cierra). Los formularios no se cierran pinchando fuera.
@@ -3988,6 +4087,8 @@ $("listaCentro").addEventListener("change", renderLista);
 $("listaLimpiar").addEventListener("click", limpiarLista);
 $("listaEnviar").addEventListener("click", enviarLista);
 $("listaHoja").addEventListener("click", imprimirHojaLista);
+$("listaFotoFile").addEventListener("change", listaDesdeFoto);
+$("lfAdd").addEventListener("click", añadirLF);
 $("shareGo").addEventListener("click", compartirPaginas);
 $("sharePags").addEventListener("keydown", e => { if(e.key === "Enter") compartirPaginas(); });
 $("ftFile").addEventListener("change", ftElegirFoto);
