@@ -759,6 +759,69 @@
   .pl-tab tr.t td{font-weight:800;border-top:.3mm solid #0C1B1E}
 }
 </style>
+<style>
+/* ==================== PREPARACIONES ==================== */
+@media screen{
+  .pchips{display:flex;flex-wrap:wrap;gap:6px}
+  .pchip{border:1px solid var(--steel-2);background:#fff;border-radius:999px;padding:5px 11px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--ink);text-align:left}
+  .pchip.sin{border-style:dashed;color:var(--sumi-soft)}
+  .pchip.sug{background:#FFF3D6;border-color:#EAD9AE;color:#6B5320}
+  .pchip.ok{background:var(--frio-soft);border-color:#B9DBDE;color:#0d5f57;font-weight:600}
+  .pchip:hover{border-color:var(--frio)}
+  .lg{display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:999px;margin-left:4px;border:1px solid var(--steel-2)}
+  .lg.sin{border-style:dashed}.lg.sug{background:#FFF3D6;border-color:#EAD9AE}.lg.ok{background:var(--frio-soft);border-color:#B9DBDE}
+  .ev-dia-h .padd{margin-left:auto;border:1px solid #3A5458;background:#1B2F33;color:#fff;border-radius:6px;padding:5px 10px;font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+  .pdia{display:grid;grid-template-columns:1fr 1.2fr;gap:14px;border:1px solid var(--steel-2);border-top:0;border-radius:0 0 8px 8px;background:#fff;padding:10px 12px}
+  @media (max-width:700px){ .pdia{grid-template-columns:1fr} }
+  .pcol h4{font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#fff;background:var(--frio);border-radius:4px;padding:3px 8px;margin-bottom:4px}
+  .pcol h4.adv{background:var(--ink)}
+  .pg{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--frio);margin:8px 0 2px}
+  .pt{display:flex;align-items:flex-start;gap:8px;padding:4px 0;border-bottom:1px dotted var(--steel-2)}
+  .pt .ck{flex:0 0 22px;height:22px;border:2px solid #9FB0B0;border-radius:5px;background:#fff;color:#fff;font-weight:900;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+  .pt .tx{flex:1;min-width:0;border:0;background:none;text-align:left;font:inherit;font-size:14px;color:var(--ink);cursor:pointer;padding:1px 0;line-height:1.3}
+  .pt .tx:hover{color:var(--frio)}
+  .pt .tx i{font-style:normal;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--sumi-soft);margin-left:4px}
+  .pt .tx small{display:block;font-size:11.5px;color:var(--sumi-soft)}
+  .pt .q{font-weight:800;white-space:nowrap;font-size:13.5px;padding-top:2px}
+  .pt.hecho .ck{background:var(--frio);border-color:var(--frio)}
+  .pt.hecho .tx,.pt.hecho .q{text-decoration:line-through;color:var(--sumi-soft)}
+  .pt.sug .tx,.pt.sug .q{color:#8a949a}
+  .pt.sug .ck{border-style:dashed}
+  .pvac{color:var(--sumi-soft);padding:6px 0}
+  .ev-tab tr.env td{color:var(--sumi-soft)}
+  .ev-tab i.ok{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ok)}
+  .el-row{display:grid;grid-template-columns:2fr 130px 150px 1fr 30px;gap:6px;align-items:center;margin-bottom:6px}
+  .el-row input[type=text],.el-row select{width:100%;min-width:0;padding:8px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13.5px;background:#fff}
+  .el-row .cb{display:flex;align-items:center;gap:6px;font-size:12.5px;white-space:nowrap;cursor:pointer}
+  .el-row .cb input{width:17px;height:17px;accent-color:var(--frio)}
+  .el-row .prov{visibility:hidden}
+  .el-row.compra .prov{visibility:visible}
+  .el-row.compra .n{background:var(--frio-soft)}
+  .el-row .x{height:36px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer;color:var(--sumi-soft);font-weight:800}
+  @media (max-width:640px){ .el-row{grid-template-columns:1fr 1fr 30px;padding:8px;border:1px solid var(--steel-2);border-radius:8px} .el-row .n{grid-column:1 / -1} .el-row .prov{grid-column:1 / 3} .el-row.compra .prov{display:block} .el-row:not(.compra) .prov{display:none} }
+}
+@media print{
+  .pp-dia{border:.3mm solid #ccd;border-top:1.4mm solid #138a7e;border-radius:2mm;padding:2.4mm 3mm;margin-top:3mm;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pp-h{display:flex;flex-wrap:wrap;gap:1.6mm;align-items:baseline;margin-bottom:1.6mm}
+  .pp-h b{font-size:12pt;margin-right:2mm}
+  .pp-h span{background:#1F2A30;color:#fff;border-radius:1.2mm;padding:.3mm 1.6mm;font-size:7.8pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pp-h span.nada{background:#e6f4f2;color:#0d5f57}
+  .pp-cols{display:grid;grid-template-columns:1fr 1.2fr;gap:4mm}
+  .pp-c{font-variant:small-caps;letter-spacing:1px;font-weight:700;font-size:8.6pt;color:#fff;background:#138a7e;border-radius:1mm;padding:.3mm 2mm;margin-bottom:.6mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pp-c.adv{background:#1F2A30}
+  .pp-g{font-variant:small-caps;letter-spacing:.8px;font-weight:700;color:#138a7e;font-size:8.2pt;margin-top:1.2mm}
+  .pp-t{display:flex;gap:1.6mm;padding:.35mm 0;border-bottom:.2mm dotted #ccd;font-size:8.6pt;line-height:1.2}
+  .pp-t .pp-b{flex:none;width:3mm;height:3mm;border:.35mm solid #1F2A30;border-radius:.5mm;margin-top:.3mm;font-size:7pt;line-height:3mm;text-align:center}
+  .pp-t .pp-n{flex:1}
+  .pp-t .pp-n i{font-style:normal;font-size:6.8pt;color:#666;text-transform:uppercase}
+  .pp-t .pp-n small{display:block;color:#666;font-size:7pt}
+  .pp-t b{white-space:nowrap;padding-left:2mm}
+  .pp-t.sug{color:#888}
+  .pp-t.sug .pp-b{border-style:dashed;border-color:#888}
+  .pp-v{color:#999}
+  .pp-pie{margin-top:3mm;font-size:7.5pt;color:#777;text-align:center}
+}
+</style>
 </head>
 <body>
 
@@ -1091,7 +1154,7 @@
         <div class="ev-nav"><button type="button" id="evPrev" aria-label="Semana anterior">‹</button><span class="sem" id="evSemana"></span><button type="button" id="evNext" aria-label="Semana siguiente">›</button><button type="button" class="hoy" id="evHoy">Hoy</button></div>
         <label class="ev-pct" title="En los principales a elegir sin recuento, se cuenta este % de los pax para cada opción">Elección <input id="evPct" type="number" min="1" max="200" step="1"> %</label>
       </div>
-      <div class="seg" id="evVista"><button data-v="eventos">Eventos</button><button data-v="resumen">Resumen de la semana</button></div>
+      <div class="seg" id="evVista"><button data-v="eventos">Eventos</button><button data-v="resumen">Resumen de la semana</button><button data-v="prep">Preparaciones</button></div>
       <div id="evLista"></div>
     </div>
     <div class="mfoot">
@@ -1155,6 +1218,51 @@
       <button class="btn-ghost hidden" id="ef-duplicar">Duplicar</button>
       <button class="btn-ghost" data-close>Cancelar</button>
       <button class="btn-save" id="ef-guardar">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: ficha de preparación de un plato -->
+<div class="overlay" id="prepFichaOverlay">
+  <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="pfTitle">
+    <div class="mhead">
+      <h2 id="pfTitle">Ficha de preparación</h2>
+      <button class="close" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="mbody">
+      <div class="istatus warn show hidden" id="pfAviso" style="margin:0 0 14px">Ficha <b>sugerida</b>: revísala, cambia lo que no sea como lo hacéis vosotros y pulsa «Dar por buena y guardar». Mientras tanto sus tareas salen en gris.</div>
+      <div class="hint" style="margin-bottom:10px">Cada elaboración sale en el calendario el día que toca según «cuándo». Si la marcas como <b>«Lo compro hecho»</b> no sale como tarea: va al cuadro de compras y de ahí a la lista de la compra.</div>
+      <div id="pfElab"></div>
+      <button type="button" class="btn-addrow" id="pfAdd" style="margin-top:6px">+ Añadir elaboración</button>
+    </div>
+    <div class="mfoot">
+      <button class="btn-del hidden" id="pfBorrar" style="margin-right:auto">Quitar ficha</button>
+      <button class="btn-ghost" data-close>Cancelar</button>
+      <button class="btn-save" id="pfGuardar">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: tarea del calendario de preparaciones -->
+<div class="overlay" id="prepTareaOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ptTitle">
+    <div class="mhead">
+      <h2 id="ptTitle">Tarea</h2>
+      <button class="close" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="mbody">
+      <div class="field"><label for="pt-t">Tarea</label><input id="pt-t" type="text" maxlength="200"></div>
+      <div class="row2">
+        <div class="field"><label for="pt-q">Cantidad <span>(opcional)</span></label><input id="pt-q" type="text" maxlength="40" placeholder="ej. 48 · 3 kg"></div>
+        <div class="field"><label for="pt-fecha">Día</label><input id="pt-fecha" type="date"></div>
+      </div>
+      <div class="field" id="pt-destBox"><label for="pt-dest">Para <span>(opcional)</span></label><input id="pt-dest" type="text" maxlength="120" placeholder="ej. Tango · sáb"></div>
+      <div class="hint" id="pt-info"></div>
+    </div>
+    <div class="mfoot">
+      <button class="btn-del hidden" id="pt-quitar" style="margin-right:auto">Quitar</button>
+      <button class="btn-ghost" data-close>Cancelar</button>
+      <button class="btn-save" id="pt-guardar">Guardar</button>
     </div>
   </div>
 </div>
@@ -1424,11 +1532,15 @@ let unsubLista = null;
 let LISTA = [];
 let unsubEv = null;
 let EVENTOS = [];   // eventos (planning de cocina)
+let unsubPrep = null;
+let PFICHAS = [];   // fichas de preparación por plato
+let PTAREAS = [];   // estado de las tareas y tareas a mano
 function pararSuscripciones(){
   if(unsub){ unsub(); unsub = null; }
   if(unsubPed){ unsubPed(); unsubPed = null; }
   if(unsubLista){ unsubLista(); unsubLista = null; }
   if(unsubEv){ unsubEv(); unsubEv = null; }
+  if(unsubPrep){ unsubPrep.forEach(f => f()); unsubPrep = null; }
 }
 let firstPaint = true;
 let editingId = null;
@@ -1523,6 +1635,12 @@ function subscribeDocs(user){
     EVENTOS = snap.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:"estimate" }) }));
     renderEventos();
   }, () => { EVENTOS = []; renderEventos(); });
+  // Preparaciones: fichas por plato y estado de las tareas
+  if(unsubPrep) unsubPrep.forEach(f => f());
+  unsubPrep = [
+    onSnapshot(collection(db, "prepFichas"), snap => { PFICHAS = snap.docs.map(d => ({ id:d.id, ...d.data() })); renderEventos(); }, () => { PFICHAS = []; }),
+    onSnapshot(collection(db, "prepTareas"), snap => { PTAREAS = snap.docs.map(d => ({ id:d.id, ...d.data() })); renderEventos(); }, () => { PTAREAS = []; }),
+  ];
 }
 function setOffline(on){ $("offline").classList.toggle("hidden", !on); }
 window.addEventListener("online",  ()=>setOffline(false));
@@ -4676,6 +4794,8 @@ function renderEventos(){
   $("evSemana").textContent = `${EV.semana.getDate()}${mismoMes ? "" : " " + EV.semana.toLocaleDateString("es-ES",{month:"short"})} – ${fin.getDate()} ${fin.toLocaleDateString("es-ES",{month:"long", year:"numeric"})}`;
   $("evVista").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === EV.vista));
   const evs = evSemana();
+  $("evImprimir").textContent = EV.vista === "prep" ? "Imprimir preparaciones" : "Imprimir planning";
+  if(EV.vista === "prep"){ $("evImprimir").disabled = !renderPrep(); return; }
   $("evImprimir").disabled = !evs.length;
   const box = $("evLista");
   if(!evs.length){ box.innerHTML = `<div class="ev-vacio">No hay eventos esta semana${evCentroSel()==="todos" ? "" : " en " + escapeHtml(centroName(evCentroSel()))}. Pulsa «Nuevo evento» para añadir uno.</div>`; return; }
@@ -4932,7 +5052,7 @@ $("evPct").addEventListener("change", () => {
 });
 $("evVista").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { EV.vista = b.dataset.v; renderEventos(); }));
 $("evNuevo").addEventListener("click", () => abrirFormEvento());
-$("evImprimir").addEventListener("click", imprimirPlanning);
+$("evImprimir").addEventListener("click", () => EV.vista === "prep" ? imprimirPrep() : imprimirPlanning());
 $("ef-platoAdd").addEventListener("click", añadirPlato);
 $("ef-pegarBtn").addEventListener("click", () => { $("ef-pega").classList.toggle("hidden"); if(!$("ef-pega").classList.contains("hidden")) $("ef-pegaTxt").focus(); });
 $("ef-pegaCancel").addEventListener("click", () => { $("ef-pega").classList.add("hidden"); });
@@ -4954,6 +5074,316 @@ $("ef-duplicar").addEventListener("click", () => {
   abrirFormEvento(null, { ...e, platos: (e.platos||[]).map(l => { const c = { ...l }; delete c.c; return c; }), pend: [], parts: [] });
 });
 
+/* ==================== PREPARACIONES (fase 2) ====================
+   prepFichas: una ficha por plato (id = clave del nombre) con sus elaboraciones:
+     { plato, clave, sug, elab:[{ n, a:"d3|d2|d1|d0|pase", compra, prov }] }
+     sug = sugerida (sale en gris hasta que la guardas tú).
+   prepTareas: estado de las tareas generadas (hecho, movida de día, texto o cantidad cambiados, quitada)
+     y tareas añadidas a mano (manual:true). Id = clave de la tarea.
+   Lo que se marca «Lo compro hecho» no sale como tarea: va al cuadro de compras y de ahí a la lista. */
+const CUANDO = [
+  {id:"d3",   n:"3 días antes", d:3},
+  {id:"d2",   n:"2 días antes", d:2},
+  {id:"d1",   n:"Día anterior", d:1},
+  {id:"d0",   n:"Mismo día",    d:0},
+  {id:"pase", n:"Al pase",      d:0},
+];
+const cuandoDe = id => CUANDO.find(c => c.id === id) || CUANDO[2];
+const idSeguro = k => String(k).replace(/\//g, "-").slice(0, 600);
+const fichaDe = nombre => PFICHAS.find(f => f.clave === claveNombre(nombre));
+const PREP = { fichaClave: null, fichaElab: [], tareaKey: null };
+const DABR = ["lun","mar","mié","jue","vie","sáb","dom"];
+const diaCorto = iso => { const f = fechaDe(iso); return `${DABR[(f.getDay()+6)%7]} ${f.getDate()}`; };
+
+// Eventos que pueden generar tareas en la semana visible (hasta 3 días después)
+function eventosParaPrep(){
+  const ini = isoDe(EV.semana), fin = isoDe(sumaDias(EV.semana, 9));
+  return EVENTOS.filter(e => e.fecha >= ini && e.fecha <= fin && evVisible(e))
+    .sort((a,b) => (a.fecha + evOrden(a)).localeCompare(b.fecha + evOrden(b)));
+}
+function calcularPrep(){
+  const evs = eventosParaPrep();
+  const T = new Map(), C = new Map(), sinFicha = new Map(), platos = new Map();
+  evs.forEach(e => (e.platos||[]).forEach(l => {
+    if(!l.n) return;
+    const { q, uds } = cantLinea(e, l);
+    const ficha = fichaDe(l.n);
+    const enSemana = e.fecha >= isoDe(EV.semana) && e.fecha <= isoDe(sumaDias(EV.semana, 6));
+    if(enSemana && !platos.has(claveNombre(l.n))) platos.set(claveNombre(l.n), { n: nombreLimpio(l.n), ficha });
+    if(!ficha){ if(enSemana) sinFicha.set(claveNombre(l.n), nombreLimpio(l.n)); return; }
+    (ficha.elab||[]).forEach(el => {
+      if(!el.n) return;
+      const cu = cuandoDe(el.a), fecha = isoDe(sumaDias(fechaDe(e.fecha), -cu.d));
+      const dest = { cli: e.cliente, fecha: e.fecha, q, id: e.id };
+      if(el.compra){
+        const k = claveNombre(el.n) + "|" + claveNombre(el.prov||"");
+        const c = C.get(k) || { k, n: el.n, prov: el.prov || "", q: 0, uds, dest: [], centros: new Set(), sug: false };
+        c.q += q; c.dest.push(dest); c.centros.add(e.centro || CENTRO_FICHAS_ANTIGUAS); c.sug = c.sug || !!ficha.sug;
+        if(fecha < (c.fecha || "9999")) c.fecha = fecha;
+        C.set(k, c); return;
+      }
+      const key = `${fecha}|${claveNombre(el.n)}${uds ? "#u" : ""}`;
+      const t = T.get(key) || { key, fecha, fechaOrig: fecha, n: el.n, nOrig: el.n, q: 0, uds, d: cu.d, pase: el.a === "pase", dest: [], sug: false };
+      t.q += q; t.dest.push(dest); t.sug = t.sug || !!ficha.sug;
+      T.set(key, t);
+    });
+  }));
+  // Estado guardado: hecho, movida, cambiada o quitada
+  const estado = new Map(PTAREAS.filter(x => !x.manual).map(x => [x.id, x]));
+  const tareas = [];
+  T.forEach(t => {
+    const s = estado.get(idSeguro(t.key));
+    if(s){
+      if(s.quitada) return;
+      if(s.fecha) t.fecha = s.fecha;
+      if(s.t) t.n = s.t;
+      if(s.q !== undefined && s.q !== null && s.q !== "") t.qMan = s.q;
+      t.hecho = !!s.hecho;
+    }
+    tareas.push(t);
+  });
+  // Tareas añadidas a mano
+  const cs = evCentroSel();
+  PTAREAS.filter(x => x.manual && (cs === "todos" || !x.c || x.c === cs || x.c === AMBOS)).forEach(x =>
+    tareas.push({ key: x.id, manual: true, fecha: x.fecha, n: x.t || "", qMan: x.q, hecho: !!x.hecho, d: 0, dest: [], destTxt: x.dest || "", pase: false }));
+  const compras = [...C.values()].filter(c => c.fecha >= isoDe(EV.semana) && c.fecha <= isoDe(sumaDias(EV.semana, 6)))
+    .map(c => ({ ...c, enviado: !!(PTAREAS.find(x => x.id === idSeguro(`compra|${isoDe(EV.semana)}|${c.k}`)) || {}).enviado }));
+  return { tareas, compras, sinFicha: [...sinFicha.values()], platos: [...platos.values()] };
+}
+const qTarea = t => t.qMan !== undefined && t.qMan !== null && t.qMan !== "" ? String(t.qMan) : (t.q ? `${t.q}${t.uds ? " uds" : ""}` : "");
+function grupoDestino(t){
+  if(t.manual) return t.destTxt ? "→ " + t.destTxt : "Añadidas a mano";
+  const vistos = []; t.dest.forEach(d => { const s = `${d.cli} · ${diaCorto(d.fecha)}`; if(!vistos.includes(s)) vistos.push(s); });
+  return "→ " + vistos.join(" + ");
+}
+function desgloseTarea(t){
+  if(t.manual || t.dest.length < 2) return "";
+  return t.dest.map(d => `${d.cli} ${d.q}`).join(" + ");
+}
+// Reparte las tareas de un día en «hoy» (mismo día y al pase, por servicio) y «adelantar» (por destino)
+function tareasDelDia(tareas, f){
+  const del = tareas.filter(t => t.fecha === f);
+  const hoy = new Map(), adel = new Map();
+  del.forEach(t => {
+    const esHoy = !t.manual && t.dest.every(d => d.fecha === f);
+    const g = esHoy ? (t.dest.length === 1 ? t.dest[0].cli : [...new Set(t.dest.map(d => d.cli))].join(" + ")) : grupoDestino(t);
+    const m = esHoy ? hoy : adel;
+    (m.get(g) || m.set(g, []).get(g)).push(t);
+  });
+  // Dentro de «hoy», primero lo del mismo día y después lo del pase
+  hoy.forEach(ls => ls.sort((a,b) => (a.pase - b.pase)));
+  return { hoy, adel };
+}
+
+/* ---- Vista en pantalla ---- */
+function filaTarea(t){
+  const des = desgloseTarea(t);
+  const movida = !t.manual && t.fecha !== t.fechaOrig;
+  return `<div class="pt ${t.hecho ? "hecho" : ""} ${t.sug ? "sug" : ""}" data-key="${escapeHtml(t.key)}">
+    <button type="button" class="ck" data-ck aria-label="Hecho">${t.hecho ? "✓" : ""}</button>
+    <button type="button" class="tx" data-ed>${escapeHtml(t.n)}${t.pase ? ` <i>al pase</i>` : ""}${movida ? ` <i>movida</i>` : ""}${des ? `<small>${escapeHtml(des)}</small>` : ""}</button>
+    <span class="q">${escapeHtml(qTarea(t))}</span></div>`;
+}
+function bloquesHtml(m){
+  return [...m.entries()].map(([g, ls]) => `<div class="pg">${escapeHtml(g)}</div>${ls.map(filaTarea).join("")}`).join("");
+}
+function renderPrep(){
+  const box = $("evLista");
+  const { tareas, compras, sinFicha, platos } = calcularPrep();
+  const evs = evSemana();
+  const sugeridas = platos.filter(p => p.ficha && p.ficha.sug);
+  let h = "";
+  // Platos de la semana y estado de su ficha
+  if(platos.length){
+    h += `<div class="ev-box"><h3>Fichas de los platos de la semana</h3>
+      <div class="hint">Pulsa un plato para ver o editar sus elaboraciones. <span class="lg sin">sin ficha</span> <span class="lg sug">sugerida, por revisar</span> <span class="lg ok">tuya</span></div>
+      <div class="pchips">${platos.map(p => `<button type="button" class="pchip ${!p.ficha ? "sin" : p.ficha.sug ? "sug" : "ok"}" data-plato="${escapeHtml(p.n)}">${escapeHtml(p.n)}</button>`).join("")}</div>
+      ${sinFicha.length || sugeridas.length ? `<div class="hint" style="margin:8px 0 0">${sinFicha.length ? `<b>${sinFicha.length}</b> sin ficha (no generan tareas)` : ""}${sinFicha.length && sugeridas.length ? " · " : ""}${sugeridas.length ? `<b>${sugeridas.length}</b> con ficha sugerida: sus tareas salen en gris` : ""}</div>` : ""}</div>`;
+  }
+  // Lo que se compra hecho
+  if(compras.length){
+    const pend = compras.filter(c => !c.enviado).length;
+    h += `<div class="ev-box"><h3>Lo que compras hecho</h3>
+      <table class="ev-tab"><tr><th>Producto</th><th>Para</th><th>Proveedor</th><th class="r">Cantidad</th></tr>${compras.map(c =>
+        `<tr class="${c.enviado ? "env" : ""}"><td>${escapeHtml(c.n)}${c.enviado ? ` <i class="ok">en la lista</i>` : ""}</td><td class="sv">${escapeHtml(c.dest.map(d => `${d.cli} · ${diaCorto(d.fecha)}`).filter((v,i,a) => a.indexOf(v) === i).join(" + "))}</td><td class="sv">${escapeHtml(c.prov || "—")}</td><td class="r"><b>${c.q}${c.uds ? " uds" : ""}</b></td></tr>`).join("")}</table>
+      <div class="pl-acts" style="margin-top:10px"><button type="button" class="btn-save" id="prepACompra" ${pend ? "" : "disabled"}>${pend ? `Pasar ${pend} a la lista de la compra` : "Todo pasado a la lista"}</button></div></div>`;
+  }
+  // Días de la semana
+  for(let i = 0; i < 7; i++){
+    const f = isoDe(sumaDias(EV.semana, i));
+    const servs = evs.filter(e => e.fecha === f);
+    const { hoy, adel } = tareasDelDia(tareas, f);
+    if(!servs.length && !hoy.size && !adel.size) continue;
+    const parts = servs.flatMap(e => (e.parts||[]).map(p => `${e.cliente}: ${p}`));
+    h += `<div class="ev-dia"><div class="ev-dia-h"><b>${escapeHtml(evDiaLargo(f))}</b><span>${servs.length ? servs.map(e => `${e.hora ? e.hora + " · " : ""}${e.cliente} ${evTotalPax(e)}`).map(escapeHtml).join(" · ") : "sin servicio · día de preparación"}</span>
+      <button type="button" class="padd" data-add="${f}">+ Tarea</button></div>
+      <div class="pdia">
+        <div class="pcol"><h4>Hoy al pase</h4>${hoy.size ? bloquesHtml(hoy) : `<div class="pvac">—</div>`}
+          ${parts.length ? `<div class="ev-al">${parts.map(escapeHtml).join(" · ")}</div>` : ""}</div>
+        <div class="pcol"><h4 class="adv">Adelantar</h4>${adel.size ? bloquesHtml(adel) : `<div class="pvac">—</div>`}</div>
+      </div></div>`;
+  }
+  if(!h) h = `<div class="ev-vacio">No hay eventos ni tareas esta semana.</div>`;
+  box.innerHTML = h;
+  box.querySelectorAll("[data-plato]").forEach(b => b.addEventListener("click", () => abrirFicha(b.dataset.plato)));
+  box.querySelectorAll("[data-add]").forEach(b => b.addEventListener("click", () => abrirTarea(null, b.dataset.add)));
+  box.querySelectorAll(".pt").forEach(row => {
+    const t = tareas.find(x => x.key === row.dataset.key); if(!t) return;
+    row.querySelector("[data-ck]").addEventListener("click", () => marcarTarea(t));
+    row.querySelector("[data-ed]").addEventListener("click", () => abrirTarea(t));
+  });
+  if($("prepACompra")) $("prepACompra").addEventListener("click", () => pasarACompra(compras));
+  return tareas.length + compras.length;
+}
+function marcarTarea(t){
+  const id = idSeguro(t.key);
+  const data = t.manual ? { hecho: !t.hecho } : { k: t.key, hecho: !t.hecho };
+  (t.manual ? updateDoc(doc(db, "prepTareas", id), data) : setDoc(doc(db, "prepTareas", id), data, { merge: true })).catch(() => toast("No se pudo guardar"));
+}
+function pasarACompra(compras){
+  const pend = compras.filter(c => !c.enviado); if(!pend.length) return;
+  const por = (auth.currentUser && auth.currentUser.email) || "";
+  pend.forEach(c => {
+    const centros = [...c.centros];
+    const cen = centros.length === 1 ? centros[0] : AMBOS;
+    const para = c.dest.map(d => `${d.cli} ${diaCorto(d.fecha)}`).filter((v,i,a) => a.indexOf(v) === i).join(", ");
+    const t = `${c.n} — ${c.q} ${c.uds ? "uds" : "rac."}${c.prov ? " · " + c.prov : ""} (${para})`;
+    addDoc(collection(db, "compra"), { t: t.slice(0, 200), c: cen, hecho: false, por, createdAt: serverTimestamp() }).catch(() => {});
+    const k = `compra|${isoDe(EV.semana)}|${c.k}`;
+    setDoc(doc(db, "prepTareas", idSeguro(k)), { k, enviado: true }, { merge: true }).catch(() => {});
+  });
+  toast(`${pend.length} producto${pend.length===1?"":"s"} añadido${pend.length===1?"":"s"} a la lista de la compra`);
+}
+
+/* ---- Ficha de preparación de un plato ---- */
+function abrirFicha(nombre){
+  const f = fichaDe(nombre);
+  PREP.fichaClave = claveNombre(nombre);
+  PREP.fichaPlato = f ? f.plato : nombreLimpio(nombre);
+  PREP.fichaElab = f ? (f.elab||[]).map(x => ({ ...x })) : [{ n: "", a: "d1", compra: false, prov: "" }];
+  $("pfTitle").textContent = PREP.fichaPlato;
+  $("pfAviso").classList.toggle("hidden", !(f && f.sug));
+  $("pfBorrar").classList.toggle("hidden", !f);
+  $("pfGuardar").textContent = f && f.sug ? "Dar por buena y guardar" : "Guardar";
+  pintarElab();
+  show("prepFichaOverlay");
+}
+function pintarElab(){
+  const box = $("pfElab");
+  box.innerHTML = PREP.fichaElab.map((x, i) => `<div class="el-row ${x.compra ? "compra" : ""}" data-i="${i}">
+      <input class="n" data-k="n" type="text" maxlength="120" value="${escapeHtml(x.n||"")}" placeholder="Elaboración (ej. Pilpil de tomate)">
+      <select data-k="a">${CUANDO.map(c => `<option value="${c.id}" ${c.id === (x.a||"d1") ? "selected" : ""}>${c.n}</option>`).join("")}</select>
+      <label class="cb"><input type="checkbox" data-k="compra" ${x.compra ? "checked" : ""}> Lo compro hecho</label>
+      <input class="prov" data-k="prov" type="text" maxlength="80" value="${escapeHtml(x.prov||"")}" placeholder="Proveedor">
+      <button type="button" class="x" title="Quitar" aria-label="Quitar">✕</button>
+    </div>`).join("") || `<div class="hint">Sin elaboraciones: el plato no generará tareas.</div>`;
+  box.querySelectorAll(".el-row").forEach(row => {
+    const x = PREP.fichaElab[+row.dataset.i];
+    row.querySelectorAll("[data-k]").forEach(inp => inp.addEventListener(inp.type === "checkbox" || inp.tagName === "SELECT" ? "change" : "input", () => {
+      x[inp.dataset.k] = inp.type === "checkbox" ? inp.checked : inp.value;
+      if(inp.dataset.k === "compra") row.classList.toggle("compra", inp.checked);
+    }));
+    row.querySelector(".x").addEventListener("click", () => { PREP.fichaElab.splice(+row.dataset.i, 1); pintarElab(); });
+  });
+}
+async function guardarFicha(){
+  const elab = PREP.fichaElab.filter(x => String(x.n||"").trim()).slice(0, 60).map(x => {
+    const o = { n: String(x.n).trim().slice(0, 120), a: cuandoDe(x.a).id, compra: !!x.compra };
+    if(x.compra && String(x.prov||"").trim()) o.prov = String(x.prov).trim().slice(0, 80);
+    return o;
+  });
+  if(!PREP.fichaClave){ closeOverlay("prepFichaOverlay"); return; }
+  const data = { plato: PREP.fichaPlato.slice(0, 200), clave: PREP.fichaClave, sug: false, elab, updatedAt: serverTimestamp(),
+                 por: (auth.currentUser && auth.currentUser.email) || "" };
+  setDoc(doc(db, "prepFichas", idSeguro(PREP.fichaClave)), data).catch(() => alert("No se pudo guardar la ficha."));
+  closeOverlay("prepFichaOverlay");
+  toast("Ficha guardada");
+}
+function borrarFicha(){
+  if(!PREP.fichaClave) return;
+  if(!confirm(`¿Quitar la ficha de «${PREP.fichaPlato}»? El plato dejará de generar tareas.`)) return;
+  deleteDoc(doc(db, "prepFichas", idSeguro(PREP.fichaClave))).catch(() => {});
+  closeOverlay("prepFichaOverlay");
+}
+
+/* ---- Tarea (editar una generada o añadir una a mano) ---- */
+function abrirTarea(t, fecha){
+  PREP.tarea = t || null;
+  $("ptTitle").textContent = t ? (t.manual ? "Tarea" : "Tarea del calendario") : "Nueva tarea";
+  $("pt-t").value = t ? t.n : "";
+  $("pt-q").value = t ? qTarea(t) : "";
+  $("pt-fecha").value = t ? t.fecha : fecha;
+  $("pt-dest").value = t && t.manual ? t.destTxt : "";
+  $("pt-destBox").classList.toggle("hidden", !!(t && !t.manual));
+  $("pt-info").textContent = t && !t.manual ? `Sale de las fichas de: ${[...new Set(t.dest.map(d => `${d.cli} (${diaCorto(d.fecha)})`))].join(", ")}. Lo que cambies aquí solo afecta a esta tarea.` : "";
+  $("pt-quitar").classList.toggle("hidden", !t);
+  $("pt-quitar").textContent = t && !t.manual ? "Quitar del calendario" : "Eliminar";
+  show("prepTareaOverlay");
+  setTimeout(() => $("pt-t").focus(), 60);
+}
+function guardarTarea(){
+  const t = PREP.tarea;
+  const txt = $("pt-t").value.trim().slice(0, 200), q = $("pt-q").value.trim().slice(0, 40), f = $("pt-fecha").value;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(f)){ alert("Pon la fecha."); return; }
+  if(!txt){ alert("Escribe la tarea."); return; }
+  if(!t){
+    const cs = evCentroSel();
+    addDoc(collection(db, "prepTareas"), { k: "manual", manual: true, t: txt, q, fecha: f, dest: $("pt-dest").value.trim().slice(0, 120),
+      hecho: false, c: cs === "todos" ? AMBOS : cs, createdAt: serverTimestamp() }).catch(() => alert("No se pudo guardar la tarea."));
+  } else if(t.manual){
+    updateDoc(doc(db, "prepTareas", t.key), { t: txt, q, fecha: f, dest: $("pt-dest").value.trim().slice(0, 120) }).catch(() => alert("No se pudo guardar."));
+  } else {
+    const data = { k: t.key };
+    data.t = txt !== t.nOrig ? txt : deleteField();
+    data.q = q && q !== `${t.q}${t.uds ? " uds" : ""}` ? q : deleteField();
+    data.fecha = f !== t.fechaOrig ? f : deleteField();
+    setDoc(doc(db, "prepTareas", idSeguro(t.key)), data, { merge: true }).catch(() => alert("No se pudo guardar."));
+  }
+  closeOverlay("prepTareaOverlay");
+}
+function quitarTarea(){
+  const t = PREP.tarea; if(!t) return;
+  if(t.manual) deleteDoc(doc(db, "prepTareas", t.key)).catch(() => {});
+  else setDoc(doc(db, "prepTareas", idSeguro(t.key)), { k: t.key, quitada: true }, { merge: true }).catch(() => {});
+  closeOverlay("prepTareaOverlay");
+  toast("Tarea quitada");
+}
+
+/* ---- Imprimir el calendario de preparaciones de la semana ---- */
+function imprimirPrep(){
+  const { tareas, compras } = calcularPrep();
+  const evs = evSemana(), c = evCentroSel();
+  const derecha = `Cocina${c === "todos" ? "" : " · " + centroName(c)}`;
+  const fila = t => `<div class="pp-t ${t.sug ? "sug" : ""}"><span class="pp-b">${t.hecho ? "✓" : ""}</span><span class="pp-n">${escapeHtml(t.n)}${t.pase ? " <i>al pase</i>" : ""}${desgloseTarea(t) ? `<small>${escapeHtml(desgloseTarea(t))}</small>` : ""}</span><b>${escapeHtml(qTarea(t))}</b></div>`;
+  const bloques = m => [...m.entries()].map(([g, ls]) => `<div class="pp-g">${escapeHtml(g)}</div>${ls.map(fila).join("")}`).join("") || `<div class="pp-v">—</div>`;
+  let dias = "";
+  for(let i = 0; i < 7; i++){
+    const f = isoDe(sumaDias(EV.semana, i));
+    const servs = evs.filter(e => e.fecha === f);
+    const { hoy, adel } = tareasDelDia(tareas, f);
+    if(!servs.length && !hoy.size && !adel.size) continue;
+    const parts = servs.flatMap(e => (e.parts||[]).map(p => `${e.cliente}: ${p}`));
+    dias += `<div class="pp-dia"><div class="pp-h"><b>${escapeHtml(evDiaLargo(f))}</b>${servs.length ? servs.map(e => `<span>${escapeHtml(`${e.hora ? e.hora + " · " : ""}${e.cliente} ${evTotalPax(e)}`)}</span>`).join("") : `<span class="nada">sin servicio · día de preparación</span>`}</div>
+      <div class="pp-cols"><div><div class="pp-c">Hoy al pase</div>${bloques(hoy)}${parts.length ? `<div class="pl-red">${parts.map(escapeHtml).join(" · ")}</div>` : ""}</div>
+      <div><div class="pp-c adv">Adelantar</div>${bloques(adel)}</div></div></div>`;
+  }
+  const fin = sumaDias(EV.semana, 6);
+  let html = `<div class="pl-bar"><h1>Calendario de preparaciones</h1><span>${escapeHtml(derecha)} · ${EV.semana.getDate()} – ${fin.getDate()} ${escapeHtml(fin.toLocaleDateString("es-ES",{month:"long"}))}</span></div>`;
+  if(compras.length) html += `<div class="pl-sum"><h3>Lo que compras hecho</h3><table class="pl-tab"><tr><th>Producto</th><th>Para</th><th>Proveedor</th><th class="r">Cantidad</th></tr>${compras.map(cp =>
+    `<tr><td>${escapeHtml(cp.n)}</td><td class="sv">${escapeHtml(cp.dest.map(d => `${d.cli} · ${diaCorto(d.fecha)}`).filter((v,i,a) => a.indexOf(v) === i).join(" + "))}</td><td class="sv">${escapeHtml(cp.prov || "—")}</td><td class="r"><b>${cp.q}${cp.uds ? " uds" : ""}</b></td></tr>`).join("")}</table></div>`;
+  html += dias;
+  html += `<div class="pp-pie">Las tareas en gris salen de fichas sugeridas que aún no has revisado.</div>`;
+  $("printArea").innerHTML = `<div class="pl pp">${html}</div>`;
+  imprimir();
+}
+
+$("prepFichaOverlay").querySelector("#pfAdd").addEventListener("click", () => { PREP.fichaElab.push({ n: "", a: "d1", compra: false, prov: "" }); pintarElab();
+  const ns = $("pfElab").querySelectorAll(".n"); if(ns.length) ns[ns.length-1].focus(); });
+$("pfGuardar").addEventListener("click", guardarFicha);
+$("pfBorrar").addEventListener("click", borrarFicha);
+$("pt-guardar").addEventListener("click", guardarTarea);
+$("pt-quitar").addEventListener("click", quitarTarea);
+
 function closeOverlay(id){
   $(id).classList.remove("show");
   if(id==="viewOverlay"){ cleanupViewer(); $("viewerContent").innerHTML = ""; }
@@ -4961,11 +5391,11 @@ function closeOverlay(id){
   if(id==="impOverlay"){ IMP.editId = null; }
   if(id==="cpOverlay" && CP && !$("cpLogin").classList.contains("hidden")) CP.after = null;
 }
-function closeAllOverlays(){ ["evFormOverlay","evOverlay","pfOverlay","lfOverlay","listaOverlay","cpOverlay","cpProvOverlay","pedOverlay","histOverlay","ftOverlay","shareOverlay","addOverlay","viewOverlay","impOverlay"].forEach(closeOverlay); }
+function closeAllOverlays(){ ["prepTareaOverlay","prepFichaOverlay","evFormOverlay","evOverlay","pfOverlay","lfOverlay","listaOverlay","cpOverlay","cpProvOverlay","pedOverlay","histOverlay","ftOverlay","shareOverlay","addOverlay","viewOverlay","impOverlay"].forEach(closeOverlay); }
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click", e=>closeOverlay(e.target.closest(".overlay").id)));
 // Cerrar pinchando fuera solo si el clic EMPIEZA y TERMINA fuera del recuadro
 // (al seleccionar texto y soltar el ratón fuera no se cierra). Los formularios no se cierran pinchando fuera.
-const SIN_CIERRE_FUERA = ["addOverlay","impOverlay","evFormOverlay"];
+const SIN_CIERRE_FUERA = ["addOverlay","impOverlay","evFormOverlay","prepFichaOverlay"];
 document.querySelectorAll(".overlay").forEach(o=>{
   let desdeFondo = false;
   o.addEventListener("mousedown", e=>{ desdeFondo = e.target===o; });
