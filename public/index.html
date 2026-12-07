@@ -657,6 +657,108 @@
   .auth input{border-radius:6px;border-color:#9FB0B0}
   }
 </style>
+<style>
+/* ==================== EVENTOS Y PRODUCCIÓN ==================== */
+@media screen{
+  .btn-ev{color:var(--frio);border-color:var(--frio)}
+  .modal.xl{max-width:1000px}
+  .ev-top{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
+  .ev-top select{padding:8px 10px;border:1px solid #9FB0B0;border-radius:6px;font:inherit;background:#fff}
+  .ev-nav{display:flex;align-items:center;gap:6px}
+  .ev-nav button{border:1px solid var(--steel-2);background:#fff;border-radius:6px;padding:7px 11px;font:inherit;font-weight:800;cursor:pointer;color:var(--ink)}
+  .ev-nav button:hover{border-color:var(--frio);color:var(--frio)}
+  .ev-nav .sem{min-width:190px;text-align:center;font-weight:800;font-size:14px;letter-spacing:.02em}
+  .ev-nav .hoy{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase}
+  .ev-pct{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--sumi-soft)}
+  .ev-pct input{width:58px;padding:6px 7px;border:1px solid #9FB0B0;border-radius:6px;font:inherit;font-size:14px;text-align:center}
+  .ev-dia{margin-bottom:16px}
+  .ev-dia-h{display:flex;align-items:baseline;gap:10px;padding:8px 12px;background:var(--ink);color:#fff;border-radius:8px 8px 0 0}
+  .ev-dia-h b{font-size:14px;letter-spacing:.03em}
+  .ev-dia-h span{font-size:12px;color:#9FBDC0}
+  .ev-dia-b{border:1px solid var(--steel-2);border-top:0;border-radius:0 0 8px 8px;background:#fff;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+  .ev-card{border:1px solid var(--steel-2);border-top:4px solid var(--frio);border-radius:8px;padding:10px 12px;cursor:pointer;background:#fff;text-align:left;font:inherit;color:var(--ink)}
+  .ev-card:hover{box-shadow:0 2px 10px rgba(12,27,30,.1)}
+  .ev-card .k{font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--frio)}
+  .ev-card h4{font-size:16px;font-weight:800;margin:2px 0 4px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+  .ev-card h4 small{font-size:12.5px;font-weight:500;color:var(--sumi-soft)}
+  .ev-card .m{font-size:12.5px;color:var(--sumi-soft);line-height:1.45}
+  .ev-card .m b{color:var(--ink);font-weight:700;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase}
+  .ev-cnt{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px}
+  .ev-cnt span{background:var(--frio-soft);border-radius:6px;padding:3px 8px;font-size:12px}
+  .ev-cnt span b{color:#0d5f57}
+  .ev-al{background:#FBE7E5;color:#8c1d12;border-radius:6px;padding:5px 8px;font-size:12px;margin-top:6px}
+  .ev-pe{background:#FFF3D6;color:#8a5a00;border-radius:6px;padding:5px 8px;font-size:12px;margin-top:6px}
+  .ev-vacio{padding:30px 14px;text-align:center;color:var(--sumi-soft);font-size:14px;background:#fff;border:1px dashed var(--steel-2);border-radius:10px}
+  .ev-tab{width:100%;border-collapse:collapse;font-size:13px;background:#fff}
+  .ev-tab th{text-align:left;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--frio);border-bottom:2px solid var(--frio);padding:6px 8px}
+  .ev-tab td{padding:5px 8px;border-bottom:1px dotted var(--steel-2);vertical-align:top}
+  .ev-tab td.r,.ev-tab th.r{text-align:right;white-space:nowrap}
+  .ev-tab td.sv{font-size:11.5px;color:var(--sumi-soft)}
+  .ev-tab tr.g td{background:var(--frio-soft);font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#0d5f57;border:0}
+  .ev-res{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+  @media (max-width:700px){ .ev-res{grid-template-columns:1fr} }
+  .ev-box{border:1px solid var(--steel-2);border-radius:10px;padding:12px;background:#fff;margin-bottom:14px}
+  .ev-box h3{font-size:11.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;margin-bottom:8px;color:var(--ink-2)}
+  .ev-box .hint{font-size:12px;color:var(--sumi-soft);margin-bottom:8px}
+  /* Formulario */
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  @media (max-width:560px){ .row3{grid-template-columns:1fr 1fr} }
+  .pl-head,.pl-row{display:grid;grid-template-columns:150px 1fr 100px 74px 62px 30px;gap:6px;align-items:center}
+  .pl-head{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--sumi-soft);margin-bottom:4px}
+  .pl-row{margin-bottom:6px}
+  .pl-row input,.pl-row select{width:100%;min-width:0;padding:8px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13.5px;background:#fff;color:var(--ink)}
+  .pl-row input.c,.pl-row input.u{text-align:center}
+  .pl-row .x{height:36px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer;color:var(--sumi-soft);font-weight:800}
+  .pl-row .x:hover{color:var(--shu)}
+  .pl-row.sec-eleccion select{color:var(--frio);font-weight:700}
+  @media (max-width:640px){
+    .pl-head{display:none}
+    .pl-row{grid-template-columns:1fr 1fr 30px;padding:8px;border:1px solid var(--steel-2);border-radius:8px}
+    .pl-row .n{grid-column:1 / -1;order:-1}
+  }
+  .pl-pega{margin:8px 0 12px;padding:10px;border:1px dashed var(--steel-2);border-radius:8px;background:var(--washi-2)}
+  .pl-pega textarea{width:100%;min-height:150px;padding:9px;border:1px solid #9FB0B0;border-radius:6px;font:inherit;font-size:13.5px}
+  .pl-pega .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:8px;flex-wrap:wrap}
+  .pl-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+  .pl-acts button{flex:1;min-width:140px}
+}
+@media print{
+  .pl{font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#0C1B1E;font-size:10pt;line-height:1.28}
+  .pl-pag{break-after:page}
+  .pl-pag:last-child{break-after:auto}
+  .pl-bar{background:#1F2A30;color:#fff;padding:3.5mm 5mm;display:flex;justify-content:space-between;align-items:baseline;border-radius:2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pl-bar h1{font-size:16pt;margin:0}
+  .pl-bar span{font-variant:small-caps;letter-spacing:1.4px;color:#7FD1C7;font-size:10pt}
+  .pl-grid{display:grid;grid-template-columns:1fr 1fr;gap:3mm;margin-top:3mm}
+  .pl-card{border:.3mm solid #ccd;border-top:1.4mm solid #138a7e;border-radius:2mm;padding:2.6mm 3.2mm;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pl-card.full{grid-column:1 / -1}
+  .pl-k{font-variant:small-caps;letter-spacing:1.1px;color:#138a7e;font-weight:700;font-size:8.6pt}
+  .pl-card h2{font-size:12pt;margin:.3mm 0 1.4mm}
+  .pl-card h2 small{font-weight:400;font-size:9pt;color:#555}
+  .pl-l{font-variant:small-caps;letter-spacing:1px;font-weight:700;color:#138a7e;margin-top:1.4mm;font-size:8.6pt}
+  .pl-card ul{list-style:none;margin:0;padding:0}
+  .pl-card li{padding:.3mm 0;border-bottom:.2mm dotted #ccd}
+  .pl-card li:last-child{border-bottom:0}
+  .pl-al{color:#777;font-size:7.4pt}
+  .pl-cnt{display:flex;gap:1.6mm;margin:.4mm 0 1.4mm}
+  .pl-cnt div{flex:1;background:#e6f4f2;border-radius:1.6mm;padding:.8mm;text-align:center;font-size:7.6pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pl-cnt b{display:block;font-size:12pt;color:#0d5f57}
+  .pl-red{background:#fde4e1;color:#8c1d12;border-radius:1.6mm;padding:1.2mm 2mm;margin:.6mm 0 1.2mm;font-size:8.4pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pl-amb{background:#fff3d6;color:#8a5a00;border-radius:1.6mm;padding:1.2mm 2mm;margin-top:1.2mm;font-size:8.4pt;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pl-sala{margin-top:1.4mm;font-size:7.8pt;color:#555;background:#f0f2f3;border-radius:1.4mm;padding:1mm 1.8mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pl-sum{border:.4mm solid #1F2A30;border-top:1.4mm solid #1F2A30;border-radius:2mm;padding:2.6mm 3.2mm;margin-top:3mm;break-inside:avoid}
+  .pl-sum h3{font-variant:small-caps;letter-spacing:1.4px;font-size:10.5pt;margin:0 0 1mm}
+  .pl-sum .h{font-size:7.8pt;color:#555;margin-bottom:1.4mm}
+  .pl-res{display:grid;grid-template-columns:1fr 1fr;gap:4mm;align-items:start}
+  .pl-tab{width:100%;border-collapse:collapse;font-size:8.2pt}
+  .pl-tab th{text-align:left;font-variant:small-caps;color:#138a7e;border-bottom:.4mm solid #138a7e;padding:.5mm 1mm}
+  .pl-tab td{padding:.35mm 1mm;border-bottom:.2mm dotted #ccd;vertical-align:top}
+  .pl-tab .r{text-align:right;white-space:nowrap}
+  .pl-tab .sv{color:#555;font-size:7pt}
+  .pl-tab tr.g td{background:#e6f4f2;font-variant:small-caps;font-weight:700;color:#0d5f57;letter-spacing:1px;border:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pl-tab tr.t td{font-weight:800;border-top:.3mm solid #0C1B1E}
+}
+</style>
 </head>
 <body>
 
@@ -708,6 +810,10 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
       <input id="search" type="search" placeholder="Buscar por nombre, etiqueta, contacto…" autocomplete="off">
     </div>
+    <button class="btn-print btn-ev" id="eventosBtn" title="Eventos de la semana y planning de cocina">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3v4M8 3v4M3 9h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/></svg>
+      Eventos
+    </button>
     <button class="btn-print btn-lista" id="listaBtn" title="Lista de la compra">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20.5" r="1.3"/><circle cx="17.5" cy="20.5" r="1.3"/></svg>
       Lista de la compra<span class="bdg hidden" id="listaBdg"></span>
@@ -968,6 +1074,87 @@
       <button class="btn-ghost" id="listaEnviar">Enviar la lista</button>
       <button class="btn-ghost web-only" id="listaHoja" style="margin-right:auto" title="Plantilla en blanco para rellenar a mano">Hoja para imprimir</button>
       <button class="btn-save" data-close>Hecho</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: eventos de la semana -->
+<div class="overlay" id="evOverlay">
+  <div class="modal xl" role="dialog" aria-modal="true" aria-labelledby="evTitle">
+    <div class="mhead">
+      <h2 id="evTitle">Eventos</h2>
+      <button class="close" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="mbody">
+      <div class="ev-top">
+        <span class="field" style="margin:0;display:flex;gap:8px;align-items:center"><label for="evCentro" style="margin:0">Centro</label><select id="evCentro"></select></span>
+        <div class="ev-nav"><button type="button" id="evPrev" aria-label="Semana anterior">‹</button><span class="sem" id="evSemana"></span><button type="button" id="evNext" aria-label="Semana siguiente">›</button><button type="button" class="hoy" id="evHoy">Hoy</button></div>
+        <label class="ev-pct" title="En los principales a elegir sin recuento, se cuenta este % de los pax para cada opción">Elección <input id="evPct" type="number" min="1" max="200" step="1"> %</label>
+      </div>
+      <div class="seg" id="evVista"><button data-v="eventos">Eventos</button><button data-v="resumen">Resumen de la semana</button></div>
+      <div id="evLista"></div>
+    </div>
+    <div class="mfoot">
+      <button class="btn-ghost web-only" id="evImprimir" style="margin-right:auto">Imprimir planning</button>
+      <button class="btn-save" id="evNuevo">Nuevo evento</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: crear / editar evento (va después para quedar encima) -->
+<div class="overlay" id="evFormOverlay">
+  <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="evFormTitle">
+    <div class="mhead">
+      <h2 id="evFormTitle">Nuevo evento</h2>
+      <button class="close" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="mbody">
+      <div class="row3">
+        <div class="field"><label for="ef-fecha">Fecha</label><input id="ef-fecha" type="date"></div>
+        <div class="field"><label for="ef-hora">Hora <span>(opcional)</span></label><input id="ef-hora" type="text" maxlength="20" placeholder="14:30"></div>
+        <div class="field"><label for="ef-serv">Servicio</label><select id="ef-serv">
+          <option>Comida</option><option>Cena</option><option>Almuerzo</option><option>Cóctel</option><option>Desayuno</option><option>Merienda</option><option>Otro</option>
+        </select></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label for="ef-cliente">Cliente / evento</label><input id="ef-cliente" type="text" maxlength="200" placeholder="Ej. Delegación Fomento"></div>
+        <div class="field"><label for="ef-centro">Centro</label><select id="ef-centro"></select></div>
+      </div>
+      <div class="row3">
+        <div class="field"><label for="ef-pax">Pax</label><input id="ef-pax" type="number" min="0" max="5000" inputmode="numeric"></div>
+        <div class="field"><label for="ef-paxnota">Nota de pax <span>(opcional)</span></label><input id="ef-paxnota" type="text" maxlength="40" placeholder="aprox. · 32/35"></div>
+        <div class="field"><label for="ef-ninos">Niños <span>(menú infantil)</span></label><input id="ef-ninos" type="number" min="0" max="500" inputmode="numeric"></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="ef-pan"> Menú sentado: cuenta un pan por comensal</label>
+      <div class="field">
+        <label for="ef-menu">Menú guardado en la Biblioteca <span>(opcional)</span></label>
+        <div class="urlrow"><select id="ef-menu"></select><button type="button" class="btn-ghost" id="ef-menuVer">Ver</button></div>
+      </div>
+
+      <div class="field">
+        <label>Platos</label>
+        <div class="hint" style="margin:0 0 8px">Recuento: déjalo vacío y se calcula con los pax (o con el % de elección en los principales a elegir). «Uds/pax» para lo que va por piezas, ej. gambones 2.</div>
+        <div class="pl-head"><span>Sección</span><span>Plato</span><span>Alérgenos</span><span>Recuento</span><span>Uds/pax</span><span></span></div>
+        <div id="ef-platos"></div>
+        <div class="pl-acts">
+          <button type="button" class="btn-addrow" id="ef-platoAdd">+ Añadir plato</button>
+          <button type="button" class="btn-addrow" id="ef-pegarBtn">Pegar el menú como texto</button>
+        </div>
+        <div class="pl-pega hidden" id="ef-pega">
+          <textarea id="ef-pegaTxt" placeholder="Pega aquí el menú tal cual (con «Entrantes», «Principal a elegir», «Postre»…). Los alérgenos entre paréntesis al final de cada plato se separan solos."></textarea>
+          <div class="acts"><button type="button" class="btn-ghost" id="ef-pegaCancel">Cancelar</button><button type="button" class="btn-save" id="ef-pegaLeer">Añadir los platos</button></div>
+        </div>
+      </div>
+
+      <div class="field"><label for="ef-parts">Particularidades <span>(una por línea: alergias, intolerancias, sin…)</span></label><textarea id="ef-parts" rows="3" placeholder="1 celíaco&#10;1 alérgico al marisco"></textarea></div>
+      <div class="field"><label for="ef-pend">Pendiente <span>(una por línea)</span></label><textarea id="ef-pend" rows="2" placeholder="Postre por confirmar"></textarea></div>
+      <div class="field"><label for="ef-sala">Sala <span>(opcional)</span></label><input id="ef-sala" type="text" maxlength="300" placeholder="Pantalla y cañón · mesa para niños…"></div>
+    </div>
+    <div class="mfoot">
+      <button class="btn-del hidden" id="ef-borrar" style="margin-right:auto">Eliminar</button>
+      <button class="btn-ghost hidden" id="ef-duplicar">Duplicar</button>
+      <button class="btn-ghost" data-close>Cancelar</button>
+      <button class="btn-save" id="ef-guardar">Guardar</button>
     </div>
   </div>
 </div>
@@ -1235,10 +1422,13 @@ let PEDIDOS = [];      // enviados (historial)
 let PREPARADOS = [];   // preparados en la ficha, aún sin enviar
 let unsubLista = null;
 let LISTA = [];
+let unsubEv = null;
+let EVENTOS = [];   // eventos (planning de cocina)
 function pararSuscripciones(){
   if(unsub){ unsub(); unsub = null; }
   if(unsubPed){ unsubPed(); unsubPed = null; }
   if(unsubLista){ unsubLista(); unsubLista = null; }
+  if(unsubEv){ unsubEv(); unsubEv = null; }
 }
 let firstPaint = true;
 let editingId = null;
@@ -1283,6 +1473,7 @@ onAuthStateChanged(auth, user => {
     subscribeDocs(user);
     // Acceso directo a la lista: biblioteca-cocina.web.app/#lista
     if(location.hash === "#lista") setTimeout(abrirLista, 300);
+    if(location.hash === "#eventos") setTimeout(abrirEventos, 300);
   }else{
     pararSuscripciones();
     closeAllOverlays();
@@ -1326,6 +1517,12 @@ function subscribeDocs(user){
     LISTA = snap.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:"estimate" }) }));
     renderLista();
   }, () => { LISTA = []; renderLista(); });
+  // Eventos (planning de cocina)
+  if(unsubEv) unsubEv();
+  unsubEv = onSnapshot(query(collection(db, "eventos"), orderBy("fecha", "asc")), { includeMetadataChanges:false }, snap => {
+    EVENTOS = snap.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:"estimate" }) }));
+    renderEventos();
+  }, () => { EVENTOS = []; renderEventos(); });
 }
 function setOffline(on){ $("offline").classList.toggle("hidden", !on); }
 window.addEventListener("online",  ()=>setOffline(false));
@@ -4352,6 +4549,411 @@ function printReceta(id, f=1){
 
 /* ==================== OVERLAYS ==================== */
 function show(id){ $(id).classList.add("show"); }
+/* ==================== EVENTOS Y PRODUCCIÓN ====================
+   Colección "eventos": un documento por servicio (fecha, hora, centro, cliente, pax, platos…).
+   Ventana semanal con el resumen de platos y el planning para imprimir (una hoja por día + resumen). */
+const SECS = [
+  {id:"coctel",    n:"Cóctel",             g:"Cóctel"},
+  {id:"entrantes", n:"Entrantes",          g:"Entrantes"},
+  {id:"primero",   n:"Primer plato",       g:"Primeros"},
+  {id:"principal", n:"Principal",          g:"Principales"},
+  {id:"eleccion",  n:"Principal a elegir", g:"Principales"},
+  {id:"postre",    n:"Postre",             g:"Postres"},
+  {id:"infantil",  n:"Menú infantil",      g:"Menú infantil"},
+  {id:"otros",     n:"Otros",              g:"Otros"},
+];
+const GRUPOS = ["Cóctel","Entrantes","Primeros","Principales","Postres","Menú infantil","Otros"];
+const secById = id => SECS.find(s => s.id === id) || SECS[SECS.length-1];
+const DSEM = ["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo"];
+
+const isoDe = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const fechaDe = iso => { const [y,m,d] = String(iso).split("-").map(Number); return new Date(y, (m||1)-1, d||1); };
+const lunesDe = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - (x.getDay()+6)%7); return x; };
+const sumaDias = (d, n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+const evDia = iso => { const f = fechaDe(iso); return `${DSEM[(f.getDay()+6)%7]} ${f.getDate()}`; };
+const evDiaLargo = iso => { const f = fechaDe(iso); return `${DSEM[(f.getDay()+6)%7]} ${f.getDate()} de ${f.toLocaleDateString("es-ES",{month:"long"})}`; };
+
+const EV = { semana: lunesDe(new Date()), vista: "eventos", pct: Math.max(1, +store.get("bib.evPct","60") || 60), editId: null, platos: [] };
+
+function evCentroSel(){ return $("evCentro").value || "todos"; }
+function evVisible(e){
+  const c = evCentroSel();
+  return c === "todos" || (e.centro || CENTRO_FICHAS_ANTIGUAS) === c || e.centro === AMBOS;
+}
+// Orden dentro del día: por hora si la hay; si no, por el tipo de servicio
+function evOrden(e){
+  const m = String(e.hora||"").match(/(\d{1,2})[:.h](\d{2})/);
+  if(m) return m[1].padStart(2,"0") + ":" + m[2];
+  return ({Desayuno:"08:00", Almuerzo:"13:00", Comida:"14:00", Cóctel:"14:00", Merienda:"17:30", Cena:"21:00"})[e.serv] || "12:00";
+}
+function evSemana(){
+  const ini = isoDe(EV.semana), fin = isoDe(sumaDias(EV.semana, 6));
+  return EVENTOS.filter(e => e.fecha >= ini && e.fecha <= fin && evVisible(e))
+    .sort((a,b) => (a.fecha + evOrden(a)).localeCompare(b.fecha + evOrden(b)));
+}
+const evTotalPax = e => (+e.pax||0) + (+e.ninos||0);
+const evPan = e => (e.pan ? (+e.pax||0) : 0) + (+e.ninos||0);
+const tieneRecuento = l => l.c !== undefined && l.c !== null && l.c !== "";
+
+// Cantidad de un plato en un evento
+function cantLinea(e, l){
+  const pax = +e.pax||0, u = Math.max(1, +l.u||1);
+  let base, pct = false;
+  if(tieneRecuento(l)) base = +l.c;
+  else if(l.s === "eleccion"){ base = Math.ceil(pax * EV.pct / 100); pct = true; }
+  else if(l.s === "infantil") base = +e.ninos||0;
+  else base = pax;
+  return { q: base*u, uds: u > 1, pct };
+}
+const claveNombre = n => norm(n).replace(/\([^)]*\)/g," ").replace(/[^a-z0-9ñ ]/g," ").replace(/\s+/g," ").trim();
+const nombreLimpio = n => String(n||"").replace(/\s*\(\d+\)\s*/g," ").replace(/\s+/g," ").trim();
+
+// Suma los platos de varios eventos, por grupo y por nombre
+function agregarPlatos(evs){
+  const G = {};
+  evs.forEach(e => (e.platos||[]).forEach(l => {
+    if(!l.n) return;
+    const { q, uds, pct } = cantLinea(e, l);
+    if(!q) return;
+    const g = secById(l.s).g, k = claveNombre(l.n) + (uds ? "#u" : "");
+    const grp = G[g] || (G[g] = new Map());
+    if(!grp.has(k)) grp.set(k, { n: nombreLimpio(l.n) + (uds ? " (uds)" : ""), tot: 0, por: [] });
+    const it = grp.get(k);
+    it.tot += q; it.por.push(`${e.cliente}${pct ? "*" : ""} ${q}`);
+  }));
+  return G;
+}
+function filasResumen(evs, grupos = GRUPOS){
+  const G = agregarPlatos(evs), filas = [];
+  grupos.forEach(g => {
+    if(!G[g] || !G[g].size) return;
+    filas.push({ g });
+    [...G[g].values()].forEach(it => filas.push({ n: escapeHtml(it.n), sv: it.por.length > 1 ? it.por.join(" + ") : it.por[0].replace(/\s\d+$/, ""), q: it.tot }));
+  });
+  return filas;
+}
+function tablaHtml(filas, cls){
+  return `<table class="${cls}"><tr><th>Plato</th><th>Servicio</th><th class="r">Cantidad</th></tr>` + filas.map(f =>
+    f.g ? `<tr class="g"><td colspan="3">${escapeHtml(f.g)}</td></tr>`
+        : `<tr class="${f.t?"t":""}"><td>${f.n}</td><td class="sv">${escapeHtml(f.sv||"")}</td><td class="r"><b>${escapeHtml(String(f.q))}</b></td></tr>`).join("") + `</table>`;
+}
+// Parte la lista en dos columnas sin dejar un título de grupo suelto al final
+function partirFilas(filas){
+  let i = Math.ceil(filas.length / 2);
+  while(i > 0 && i < filas.length && filas[i-1].g) i--;
+  return [filas.slice(0, i), filas.slice(i)];
+}
+function filasPan(evs, porDia){
+  const conPan = evs.filter(e => evPan(e) > 0);
+  if(!conPan.length) return [];
+  const filas = [{ g: "Pan · 1 por comensal en menús sentados" }];
+  if(porDia){
+    const dias = [...new Set(conPan.map(e => e.fecha))];
+    dias.forEach(f => { const ds = conPan.filter(e => e.fecha === f);
+      filas.push({ n: `Pan ${escapeHtml(evDia(f))}`, sv: ds.map(e => `${e.cliente} ${evPan(e)}`).join(" + "), q: ds.reduce((s,e) => s + evPan(e), 0) }); });
+  } else conPan.forEach(e => filas.push({ n: "Pan", sv: e.cliente, q: evPan(e) }));
+  filas.push({ n: "<b>Total pan</b>", sv: "", q: conPan.reduce((s,e) => s + evPan(e), 0), t: true });
+  return filas;
+}
+function notaCalculo(evs){
+  const usa = evs.some(e => (e.platos||[]).some(l => l.s === "eleccion" && !tieneRecuento(l)));
+  return usa ? `* Principales a elegir sin recuento: ${EV.pct} % de los pax para cada opción, redondeado hacia arriba.` : "Principales con su recuento.";
+}
+
+/* ---- Ventana de la semana ---- */
+function abrirEventos(){
+  const sel = $("evCentro");
+  sel.innerHTML = [`<option value="todos">Todos</option>`, ...CENTROS.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`)].join("");
+  sel.value = activeCentro;
+  $("evPct").value = EV.pct;
+  show("evOverlay");
+  renderEventos();
+}
+function renderEventos(){
+  if(!$("evOverlay").classList.contains("show")) return;
+  const fin = sumaDias(EV.semana, 6);
+  const mismoMes = EV.semana.getMonth() === fin.getMonth();
+  $("evSemana").textContent = `${EV.semana.getDate()}${mismoMes ? "" : " " + EV.semana.toLocaleDateString("es-ES",{month:"short"})} – ${fin.getDate()} ${fin.toLocaleDateString("es-ES",{month:"long", year:"numeric"})}`;
+  $("evVista").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === EV.vista));
+  const evs = evSemana();
+  $("evImprimir").disabled = !evs.length;
+  const box = $("evLista");
+  if(!evs.length){ box.innerHTML = `<div class="ev-vacio">No hay eventos esta semana${evCentroSel()==="todos" ? "" : " en " + escapeHtml(centroName(evCentroSel()))}. Pulsa «Nuevo evento» para añadir uno.</div>`; return; }
+  if(EV.vista === "resumen"){ box.innerHTML = resumenPantalla(evs); return; }
+  const dias = [...new Set(evs.map(e => e.fecha))];
+  box.innerHTML = dias.map(f => {
+    const ds = evs.filter(e => e.fecha === f);
+    return `<div class="ev-dia"><div class="ev-dia-h"><b>${escapeHtml(evDiaLargo(f))}</b><span>${ds.length} servicio${ds.length===1?"":"s"} · ${ds.reduce((s,e)=>s+evTotalPax(e),0)} pax</span></div>
+      <div class="ev-dia-b">${ds.map(tarjetaEvento).join("")}</div></div>`;
+  }).join("");
+  box.querySelectorAll(".ev-card").forEach(b => b.addEventListener("click", () => abrirFormEvento(b.dataset.id)));
+}
+function tarjetaEvento(e){
+  const k = [e.hora, e.serv].filter(Boolean).join(" · ");
+  const pax = `${e.pax||0} pax${e.paxNota ? " · " + e.paxNota : ""}${e.ninos ? ` + ${e.ninos} niños` : ""}`;
+  const porSec = SECS.map(s => { const ls = (e.platos||[]).filter(l => l.s === s.id); return ls.length ? `<b>${escapeHtml(s.n)}</b> ${ls.map(l => escapeHtml(l.n)).join(" · ")}` : ""; }).filter(Boolean);
+  const cnt = (e.platos||[]).filter(l => tieneRecuento(l)).map(l => `<span>${escapeHtml(nombreCorto(l.n))} <b>${escapeHtml(String(l.c))}</b></span>`).join("");
+  return `<button type="button" class="ev-card" data-id="${e.id}">
+    <div class="k">${escapeHtml(k || "Servicio")}${evCentroSel()==="todos" ? " · " + escapeHtml(centroShort(e.centro || CENTRO_FICHAS_ANTIGUAS)) : ""}</div>
+    <h4>${escapeHtml(e.cliente)} <small>${escapeHtml(pax)}</small></h4>
+    ${cnt ? `<div class="ev-cnt">${cnt}</div>` : ""}
+    <div class="m">${porSec.join("<br>") || "Sin platos todavía"}</div>
+    ${(e.parts||[]).length ? `<div class="ev-al">${e.parts.map(escapeHtml).join(" · ")}</div>` : ""}
+    ${(e.pend||[]).length ? `<div class="ev-pe">⚠ ${e.pend.map(escapeHtml).join(" · ")}</div>` : ""}
+  </button>`;
+}
+// "Pierna de cordero deshuesada y asada…" → "Pierna de cordero"
+function nombreCorto(n){
+  const s = nombreLimpio(n).split(/,|\s+(?:con|al|a la|en|y)\s+/i)[0].trim();
+  return s.length > 28 ? s.slice(0, 26) + "…" : s;
+}
+function tablaServicios(evs, cls){
+  return `<table class="${cls}"><tr><th>Día</th><th>Servicio</th><th class="r">Pax</th></tr>` + evs.map(e =>
+    `<tr><td>${escapeHtml(evDia(e.fecha))}${e.hora ? " · " + escapeHtml(e.hora) : ""}</td><td>${escapeHtml(e.cliente)}${e.serv ? ` <span class="sv">· ${escapeHtml(e.serv)}</span>` : ""}</td><td class="r"><b>${e.pax||0}${e.ninos ? " + " + e.ninos : ""}</b></td></tr>`).join("") +
+    `<tr class="g"><td colspan="2">Total · ${evs.length} servicio${evs.length===1?"":"s"}</td><td class="r">${evs.reduce((s,e)=>s+evTotalPax(e),0)} pax</td></tr></table>`;
+}
+function resumenPantalla(evs){
+  const filas = [...filasResumen(evs), ...filasPan(evs, true)];
+  const [a, b] = partirFilas(filas);
+  return `<div class="ev-box"><h3>Servicios de la semana</h3>${tablaServicios(evs, "ev-tab")}</div>
+    <div class="ev-box"><h3>Resumen de platos</h3><div class="hint">${escapeHtml(notaCalculo(evs))}</div>
+    <div class="ev-res">${tablaHtml(a, "ev-tab")}${tablaHtml(b, "ev-tab")}</div></div>`;
+}
+
+/* ---- Planning para imprimir: una hoja por día + resumen de la semana ---- */
+function tarjetaPrint(e, n){
+  const k = [evDia(e.fecha), e.serv, e.hora].filter(Boolean).join(" · ");
+  const sub = [`${e.pax||0} pax${e.paxNota ? " (" + e.paxNota + ")" : ""}`, e.ninos ? `${e.ninos} niños` : ""].filter(Boolean).join(" + ");
+  const cnt = (e.platos||[]).filter(l => tieneRecuento(l) && (l.s === "eleccion" || l.s === "principal"));
+  let h = `<div class="pl-card ${(e.platos||[]).length > 14 ? "full" : ""}"><div class="pl-k">${n} · ${escapeHtml(k)}</div>
+    <h2>${escapeHtml(e.cliente)} <small>· ${escapeHtml(sub)}</small></h2>`;
+  if(cnt.length) h += `<div class="pl-cnt">${cnt.map(l => `<div>${escapeHtml(nombreCorto(l.n))}<b>${escapeHtml(String(l.c))}</b></div>`).join("")}</div>`;
+  if((e.parts||[]).length) h += `<div class="pl-red"><b>Particularidades:</b> ${e.parts.map(escapeHtml).join(" · ")}</div>`;
+  SECS.forEach(s => {
+    const ls = (e.platos||[]).filter(l => l.s === s.id); if(!ls.length) return;
+    h += `<div class="pl-l">${escapeHtml(s.n)}</div><ul>${ls.map(l => `<li>${escapeHtml(l.n)}${l.a ? ` <span class="pl-al">(${escapeHtml(l.a)})</span>` : ""}</li>`).join("")}</ul>`;
+  });
+  if((e.pend||[]).length) h += `<div class="pl-amb">⚠ Pendiente: ${e.pend.map(escapeHtml).join(" · ")}</div>`;
+  if(e.sala) h += `<div class="pl-sala">Sala: ${escapeHtml(e.sala)}</div>`;
+  return h + `</div>`;
+}
+function resumenPrint(titulo, evs, conPan){
+  const filas = [...filasResumen(evs), ...(conPan ? filasPan(evs, true) : [])];
+  const [a, b] = partirFilas(filas);
+  return `<div class="pl-sum"><h3>${escapeHtml(titulo)}</h3><div class="h">${escapeHtml(notaCalculo(evs))}</div>
+    <div class="pl-res">${tablaHtml(a, "pl-tab")}${tablaHtml(b, "pl-tab")}</div></div>`;
+}
+function imprimirPlanning(){
+  const evs = evSemana(); if(!evs.length) return;
+  const c = evCentroSel();
+  const derecha = `Cocina${c === "todos" ? "" : " · " + centroName(c)}`;
+  const dias = [...new Set(evs.map(e => e.fecha))];
+  let html = dias.map(f => {
+    const ds = evs.filter(e => e.fecha === f);
+    return `<div class="pl-pag"><div class="pl-bar"><h1>${escapeHtml(evDiaLargo(f))}</h1><span>${escapeHtml(derecha)} · ${ds.length} servicio${ds.length===1?"":"s"} · ${ds.reduce((s,e)=>s+evTotalPax(e),0)} pax</span></div>
+      <div class="pl-grid">${ds.map((e,i) => tarjetaPrint(e, i+1)).join("")}</div>
+      ${resumenPrint("Resumen de platos · " + evDia(f), ds, false)}</div>`;
+  }).join("");
+  const ini = dias[0], fin = dias[dias.length-1];
+  html += `<div class="pl-pag"><div class="pl-bar"><h1>Resumen de la semana</h1><span>${escapeHtml(derecha)} · ${escapeHtml(evDia(ini))} – ${escapeHtml(evDia(fin))} · ${evs.reduce((s,e)=>s+evTotalPax(e),0)} pax</span></div>
+    <div class="pl-sum"><h3>Servicios</h3>${tablaServicios(evs, "pl-tab")}</div>
+    ${resumenPrint("Resumen de platos · semana", evs, true)}</div>`;
+  $("printArea").innerHTML = `<div class="pl">${html}</div>`;
+  imprimir();
+}
+
+/* ---- Formulario del evento ---- */
+function opcionesMenu(sel){
+  const menus = DOCS.filter(d => d.cat === "menus").sort((a,b) => String(a.title).localeCompare(String(b.title), "es"));
+  $("ef-menu").innerHTML = `<option value="">— Ninguno —</option>` + menus.map(d => `<option value="${d.id}">${escapeHtml(d.title)}${activeCentro==="todos" ? " · " + escapeHtml(centroShort(centroDe(d))) : ""}</option>`).join("");
+  $("ef-menu").value = menus.some(d => d.id === sel) ? sel : "";
+  $("ef-menuVer").disabled = !$("ef-menu").value;
+}
+function abrirFormEvento(id = null, copia = null){
+  const e = copia || (id ? EVENTOS.find(x => x.id === id) : null);
+  EV.editId = copia ? null : id;
+  $("evFormTitle").textContent = copia ? "Nuevo evento (copia)" : id ? "Editar evento" : "Nuevo evento";
+  $("ef-centro").innerHTML = [...CENTROS.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`), `<option value="${AMBOS}">Ambos centros</option>`].join("");
+  const hoyIso = isoDe(new Date());
+  const iniSem = isoDe(EV.semana), finSem = isoDe(sumaDias(EV.semana, 6));
+  $("ef-fecha").value = e ? (copia ? "" : e.fecha) : (hoyIso >= iniSem && hoyIso <= finSem ? hoyIso : iniSem);
+  $("ef-hora").value = e ? e.hora || "" : "";
+  $("ef-serv").value = e && e.serv ? e.serv : "Comida";
+  $("ef-cliente").value = e ? e.cliente || "" : "";
+  $("ef-centro").value = e && e.centro ? e.centro : (evCentroSel() !== "todos" ? evCentroSel() : (activeCentro !== "todos" ? activeCentro : CENTROS[0].id));
+  $("ef-pax").value = e && e.pax != null ? e.pax : "";
+  $("ef-paxnota").value = e ? e.paxNota || "" : "";
+  $("ef-ninos").value = e && e.ninos ? e.ninos : "";
+  $("ef-pan").checked = e ? !!e.pan : true;
+  $("ef-parts").value = e ? (e.parts||[]).join("\n") : "";
+  $("ef-pend").value = e ? (e.pend||[]).join("\n") : "";
+  $("ef-sala").value = e ? e.sala || "" : "";
+  EV.platos = e ? (e.platos||[]).map(l => ({ ...l })) : [];
+  opcionesMenu(e ? e.menuId : "");
+  $("ef-pega").classList.add("hidden"); $("ef-pegaTxt").value = "";
+  $("ef-borrar").classList.toggle("hidden", !EV.editId);
+  $("ef-duplicar").classList.toggle("hidden", !EV.editId);
+  $("ef-guardar").disabled = false;
+  pintarPlatos();
+  show("evFormOverlay");
+  setTimeout(() => (copia ? $("ef-fecha") : $("ef-cliente")).focus(), 80);
+}
+function pintarPlatos(){
+  const box = $("ef-platos");
+  if(!EV.platos.length){ box.innerHTML = `<div class="hint" style="padding:6px 2px">Aún no hay platos. Añádelos uno a uno o pega el menú como texto.</div>`; return; }
+  box.innerHTML = EV.platos.map((l, i) => `<div class="pl-row sec-${l.s}" data-i="${i}">
+      <select data-k="s">${SECS.map(s => `<option value="${s.id}" ${s.id===l.s?"selected":""}>${escapeHtml(s.n)}</option>`).join("")}</select>
+      <input class="n" data-k="n" type="text" maxlength="200" value="${escapeHtml(l.n||"")}" placeholder="Plato">
+      <input data-k="a" type="text" maxlength="80" value="${escapeHtml(l.a||"")}" placeholder="Alérgenos">
+      <input class="c" data-k="c" type="number" min="0" max="5000" value="${tieneRecuento(l) ? escapeHtml(String(l.c)) : ""}" placeholder="auto" inputmode="numeric">
+      <input class="u" data-k="u" type="number" min="1" max="50" value="${l.u && +l.u > 1 ? escapeHtml(String(l.u)) : ""}" placeholder="1" inputmode="numeric">
+      <button type="button" class="x" title="Quitar" aria-label="Quitar">✕</button>
+    </div>`).join("");
+  box.querySelectorAll(".pl-row").forEach(row => {
+    const l = EV.platos[+row.dataset.i];
+    row.querySelectorAll("[data-k]").forEach(inp => inp.addEventListener(inp.tagName === "SELECT" ? "change" : "input", () => {
+      const k = inp.dataset.k; l[k] = inp.value;
+      if(k === "s") row.className = `pl-row sec-${l.s}`;
+    }));
+    row.querySelector(".x").addEventListener("click", () => { EV.platos.splice(+row.dataset.i, 1); pintarPlatos(); });
+  });
+}
+function añadirPlato(){
+  const ult = EV.platos[EV.platos.length-1];
+  EV.platos.push({ s: ult ? ult.s : "entrantes", n: "", a: "" });
+  pintarPlatos();
+  const filas = $("ef-platos").querySelectorAll(".pl-row");
+  const n = filas[filas.length-1] && filas[filas.length-1].querySelector(".n"); if(n) n.focus();
+}
+
+// Lee un menú pegado como texto: cabeceras de sección, platos y alérgenos entre paréntesis al final
+function leerMenuTexto(txt){
+  const out = []; let sec = "entrantes", last = null, prevLen = 0;
+  const nuevo = (s, raw) => {
+    let n = raw.replace(/^[·•\-–—*]+\s*/, "").replace(/^\d{1,2}\s*[.)]\s+/, "").replace(/^[12]\s*[ºª°]\s*[-–:]?\s*/, "").trim();
+    let a = "";
+    const m = n.match(/\s*\(\s*([\d\s,.\-–]+)\s*\)\s*\.?\s*$/);
+    if(m){ a = m[1].replace(/\s+/g, "").replace(/[–.]/g, m[1].includes("-") ? "-" : ","); n = n.slice(0, m.index); }
+    n = n.replace(/[.;:]\s*$/, "").trim();
+    if(!n) return;
+    last = { s, n, a }; out.push(last);
+  };
+  for(const linea of String(txt).split(/\r?\n/)){
+    const raw = linea.replace(/\s+/g, " ").trim(); if(!raw) continue;
+    const l = norm(raw);
+    const mAl = raw.match(/^al[eé]rgenos?\s*:?\s*(.+)$/i);
+    if(mAl){ if(last) last.a = mAl[1].replace(/\.$/, "").trim(); continue; }
+    if(/^\(?\s*[\d\s,.\-–]+\s*\)?\.?$/.test(raw)){ if(last) last.a = raw.replace(/[()\s.]/g, ""); continue; }
+    if(/€|^(incluid|incluye|precio|iva\b|agua|vino|bebida|cafe|refresco|cerveza|zumo)/.test(l)) continue;
+    // Continuación de la línea anterior (empieza en minúscula)
+    // (solo si la anterior era larga, es decir, una línea partida)
+    if(last && prevLen > 40 && /^[a-zñáéíóúü]/.test(raw)){
+      const prev = last, antes = out.length;
+      nuevo(prev.s, prev.n + " " + raw);   // reconstruye, separando alérgenos si vienen al final
+      if(out.length > antes){ const nl = out.pop(); prev.n = nl.n; if(nl.a) prev.a = nl.a; }
+      last = prev; prevLen = raw.length;
+      continue;
+    }
+    prevLen = raw.length;
+    // Cabeceras
+    let s = null;
+    if(/^1\s*[ºª°]/.test(raw)) { sec = "primero"; nuevo(sec, raw); continue; }
+    if(/^2\s*[ºª°]/.test(raw)) { sec = "principal"; nuevo(sec, raw); continue; }
+    if(/^c[oó]ctel/.test(l) && l.length < 40) s = "coctel";
+    else if(/^entrantes?\b/.test(l) && l.length < 50) s = "entrantes";
+    else if(/^primer/.test(l) && l.length < 30) s = "primero";
+    else if(/elegir|eleccion/.test(l) && l.length < 50) s = "eleccion";
+    else if(/^(segundo|plato principal|principal|plato unico)/.test(l) && l.length < 40) s = "principal";
+    else if(/^postres?\b/.test(l) && l.length < 60) s = "postre";
+    else if(/^(menu infantil|infantil|ninos)/.test(l) && l.length < 40) s = "infantil";
+    if(s){
+      sec = s; last = null;
+      const resto = raw.match(/^[^:;]*[:;]\s*(.+)$/);           // "Postre; Fruta entera"
+      if(resto && !/elegir|uno\)?$/i.test(resto[1])) nuevo(sec, resto[1]);
+      continue;
+    }
+    if(/^men[uú]\b/.test(l) && l.length < 40) continue;
+    nuevo(sec, raw);
+  }
+  return out;
+}
+
+function lineasEv(id){ return $(id).value.split(/\r?\n/).map(s => s.trim()).filter(Boolean).slice(0, 60).map(s => s.slice(0, 200)); }
+async function guardarEvento(){
+  const fecha = $("ef-fecha").value, cliente = $("ef-cliente").value.trim();
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(fecha)){ alert("Pon la fecha del evento."); $("ef-fecha").focus(); return; }
+  if(!cliente){ alert("Pon el nombre del cliente o del evento."); $("ef-cliente").focus(); return; }
+  const pax = Math.max(0, Math.min(5000, parseInt($("ef-pax").value, 10) || 0));
+  const ninos = Math.max(0, Math.min(500, parseInt($("ef-ninos").value, 10) || 0));
+  const platos = EV.platos.filter(l => String(l.n||"").trim()).slice(0, 120).map(l => {
+    const p = { s: secById(l.s).id, n: String(l.n).trim().slice(0, 200) };
+    if(String(l.a||"").trim()) p.a = String(l.a).trim().slice(0, 80);
+    if(tieneRecuento(l) && !isNaN(+l.c)) p.c = Math.max(0, Math.min(5000, Math.round(+l.c)));
+    if(+l.u > 1) p.u = Math.min(50, Math.round(+l.u));
+    return p;
+  });
+  const data = { fecha, hora: $("ef-hora").value.trim().slice(0, 20), serv: $("ef-serv").value, cliente: cliente.slice(0, 200),
+    centro: $("ef-centro").value, pax, paxNota: $("ef-paxnota").value.trim().slice(0, 40), ninos, pan: $("ef-pan").checked,
+    menuId: $("ef-menu").value || "", platos, parts: lineasEv("ef-parts"), pend: lineasEv("ef-pend"), sala: $("ef-sala").value.trim().slice(0, 300),
+    por: (auth.currentUser && auth.currentUser.email) || "" };
+  $("ef-guardar").disabled = true;
+  try{
+    let write;
+    if(EV.editId){ data.updatedAt = serverTimestamp(); write = updateDoc(doc(db, "eventos", EV.editId), data); }
+    else { data.createdAt = serverTimestamp(); write = addDoc(collection(db, "eventos"), data); }
+    // Sin conexión la escritura queda en cola: no esperamos al servidor
+    await Promise.race([write, sleep(navigator.onLine ? 8000 : 300)]);
+    write.catch(err => { console.error(err); alert("No se pudo guardar el evento en el servidor."); });
+    // Lleva la semana a la del evento para verlo
+    EV.semana = lunesDe(fechaDe(fecha));
+    closeOverlay("evFormOverlay");
+    toast(navigator.onLine ? "Evento guardado" : "Guardado en el dispositivo: se subirá al volver la conexión");
+    renderEventos();
+  }catch(err){
+    console.error(err); alert("No se pudo guardar el evento."); $("ef-guardar").disabled = false;
+  }
+}
+async function borrarEvento(){
+  if(!EV.editId) return;
+  const e = EVENTOS.find(x => x.id === EV.editId);
+  if(!confirm(`¿Eliminar el evento «${e ? e.cliente : ""}»${e ? " del " + evDiaLargo(e.fecha) : ""}?`)) return;
+  try{ deleteDoc(doc(db, "eventos", EV.editId)).catch(()=>{}); closeOverlay("evFormOverlay"); toast("Evento eliminado"); }
+  catch(_){ alert("No se pudo eliminar."); }
+}
+
+$("eventosBtn").addEventListener("click", abrirEventos);
+$("evCentro").addEventListener("change", renderEventos);
+$("evPrev").addEventListener("click", () => { EV.semana = sumaDias(EV.semana, -7); renderEventos(); });
+$("evNext").addEventListener("click", () => { EV.semana = sumaDias(EV.semana, 7); renderEventos(); });
+$("evHoy").addEventListener("click", () => { EV.semana = lunesDe(new Date()); renderEventos(); });
+$("evPct").addEventListener("change", () => {
+  const v = Math.max(1, Math.min(200, parseInt($("evPct").value, 10) || 60));
+  EV.pct = v; $("evPct").value = v; store.set("bib.evPct", String(v)); renderEventos();
+});
+$("evVista").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { EV.vista = b.dataset.v; renderEventos(); }));
+$("evNuevo").addEventListener("click", () => abrirFormEvento());
+$("evImprimir").addEventListener("click", imprimirPlanning);
+$("ef-platoAdd").addEventListener("click", añadirPlato);
+$("ef-pegarBtn").addEventListener("click", () => { $("ef-pega").classList.toggle("hidden"); if(!$("ef-pega").classList.contains("hidden")) $("ef-pegaTxt").focus(); });
+$("ef-pegaCancel").addEventListener("click", () => { $("ef-pega").classList.add("hidden"); });
+$("ef-pegaLeer").addEventListener("click", () => {
+  const nuevos = leerMenuTexto($("ef-pegaTxt").value);
+  if(!nuevos.length){ alert("No he encontrado platos en el texto."); return; }
+  EV.platos.push(...nuevos);
+  $("ef-pegaTxt").value = ""; $("ef-pega").classList.add("hidden");
+  pintarPlatos(); toast(`${nuevos.length} plato${nuevos.length===1?"":"s"} añadido${nuevos.length===1?"":"s"}: revisa las secciones`);
+});
+$("ef-serv").addEventListener("change", () => { if($("ef-serv").value === "Cóctel") $("ef-pan").checked = false; });
+$("ef-menu").addEventListener("change", () => { $("ef-menuVer").disabled = !$("ef-menu").value; });
+$("ef-menuVer").addEventListener("click", () => { const id = $("ef-menu").value; if(id) openViewer(id); });
+$("ef-guardar").addEventListener("click", guardarEvento);
+$("ef-borrar").addEventListener("click", borrarEvento);
+$("ef-duplicar").addEventListener("click", () => {
+  const e = EVENTOS.find(x => x.id === EV.editId); if(!e) return;
+  closeOverlay("evFormOverlay");
+  abrirFormEvento(null, { ...e, platos: (e.platos||[]).map(l => { const c = { ...l }; delete c.c; return c; }), pend: [], parts: [] });
+});
+
 function closeOverlay(id){
   $(id).classList.remove("show");
   if(id==="viewOverlay"){ cleanupViewer(); $("viewerContent").innerHTML = ""; }
@@ -4359,11 +4961,11 @@ function closeOverlay(id){
   if(id==="impOverlay"){ IMP.editId = null; }
   if(id==="cpOverlay" && CP && !$("cpLogin").classList.contains("hidden")) CP.after = null;
 }
-function closeAllOverlays(){ ["pfOverlay","lfOverlay","listaOverlay","cpOverlay","cpProvOverlay","pedOverlay","histOverlay","ftOverlay","shareOverlay","addOverlay","viewOverlay","impOverlay"].forEach(closeOverlay); }
+function closeAllOverlays(){ ["evFormOverlay","evOverlay","pfOverlay","lfOverlay","listaOverlay","cpOverlay","cpProvOverlay","pedOverlay","histOverlay","ftOverlay","shareOverlay","addOverlay","viewOverlay","impOverlay"].forEach(closeOverlay); }
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click", e=>closeOverlay(e.target.closest(".overlay").id)));
 // Cerrar pinchando fuera solo si el clic EMPIEZA y TERMINA fuera del recuadro
 // (al seleccionar texto y soltar el ratón fuera no se cierra). Los formularios no se cierran pinchando fuera.
-const SIN_CIERRE_FUERA = ["addOverlay","impOverlay"];
+const SIN_CIERRE_FUERA = ["addOverlay","impOverlay","evFormOverlay"];
 document.querySelectorAll(".overlay").forEach(o=>{
   let desdeFondo = false;
   o.addEventListener("mousedown", e=>{ desdeFondo = e.target===o; });

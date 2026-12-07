@@ -61,6 +61,22 @@ service cloud.firestore {
       allow delete: if permitido();
     }
 
+    // Eventos (planning de cocina): un documento por servicio
+    function eventoValido(d){
+      return d.fecha is string && d.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.cliente is string && d.cliente.size() > 0 && d.cliente.size() <= 200
+        && d.pax is number && d.pax >= 0 && d.pax <= 5000
+        && (!('centro' in d) || d.centro is string)
+        && (!('platos' in d) || (d.platos is list && d.platos.size() <= 120))
+        && (!('parts' in d) || (d.parts is list && d.parts.size() <= 60))
+        && (!('pend' in d) || (d.pend is list && d.pend.size() <= 60));
+    }
+    match /eventos/{id} {
+      allow read: if permitido();
+      allow create, update: if permitido() && eventoValido(request.resource.data);
+      allow delete: if permitido();
+    }
+
     match /pedidos/{id} {
       allow read: if permitido();
       allow create, update: if permitido() && pedidoValido(request.resource.data);
