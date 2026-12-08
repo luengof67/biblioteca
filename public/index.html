@@ -777,6 +777,18 @@
   .pcol h4.adv{background:var(--ink)}
   .pg{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--frio);margin:8px 0 2px}
   .pt{display:flex;align-items:flex-start;gap:8px;padding:4px 0;border-bottom:1px dotted var(--steel-2)}
+  .pend-box{border-color:#E3B341;background:#FFFBEF}
+  .pend-box h3{color:#8A5A00;display:flex;align-items:center;gap:8px}
+  .pend-n{background:#E3B341;color:#fff;border-radius:999px;padding:1px 8px;font-size:11px;letter-spacing:0}
+  .pend-t{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:7px 0;border-top:1px dotted #E8D9A8}
+  .pend-t:first-of-type{border-top:0}
+  .pend-t.sug{opacity:.6}
+  .pend-d{flex:0 0 52px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#8A5A00}
+  .pend-x{flex:1 1 200px;min-width:0;font-size:14px}
+  .pend-x small{display:block;font-size:11.5px;color:var(--sumi-soft)}
+  .pend-t .q{font-weight:700;font-size:13px}
+  .pend-b{display:flex;gap:6px;margin-left:auto}
+  .pend-b button{padding:6px 10px;font-size:11px}
   .pt .ck{flex:0 0 22px;height:22px;border:2px solid #9FB0B0;border-radius:5px;background:#fff;color:#fff;font-weight:900;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
   .pt .tx{flex:1;min-width:0;border:0;background:none;text-align:left;font:inherit;font-size:14px;color:var(--ink);cursor:pointer;padding:1px 0;line-height:1.3}
   .pt .tx:hover{color:var(--frio)}
@@ -1296,9 +1308,9 @@
 
 <!-- Modal: pedidos por proveedor sacados de la hoja -->
 <div class="overlay" id="pfOverlay">
-  <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="pfTitle">
+  <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="pfPedTitle">
     <div class="mhead">
-      <h2 id="pfTitle">Pedidos de la hoja</h2>
+      <h2 id="pfPedTitle">Pedidos de la hoja</h2>
       <button class="close" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </div>
     <div class="mbody">
@@ -5096,19 +5108,19 @@ const DABR = ["lun","mar","mié","jue","vie","sáb","dom"];
 const diaCorto = iso => { const f = fechaDe(iso); return `${DABR[(f.getDay()+6)%7]} ${f.getDate()}`; };
 
 // Eventos que pueden generar tareas en la semana visible (hasta 3 días después)
-function eventosParaPrep(){
-  const ini = isoDe(EV.semana), fin = isoDe(sumaDias(EV.semana, 9));
+function eventosParaPrep(desde = EV.semana){
+  const ini = isoDe(desde), fin = isoDe(sumaDias(desde, 9));
   return EVENTOS.filter(e => e.fecha >= ini && e.fecha <= fin && evVisible(e))
     .sort((a,b) => (a.fecha + evOrden(a)).localeCompare(b.fecha + evOrden(b)));
 }
-function calcularPrep(){
-  const evs = eventosParaPrep();
+function calcularPrep(sem = EV.semana){
+  const evs = eventosParaPrep(sem);
   const T = new Map(), C = new Map(), sinFicha = new Map(), platos = new Map();
   evs.forEach(e => (e.platos||[]).forEach(l => {
     if(!l.n) return;
     const { q, uds } = cantLinea(e, l);
     const ficha = fichaDe(l.n);
-    const enSemana = e.fecha >= isoDe(EV.semana) && e.fecha <= isoDe(sumaDias(EV.semana, 6));
+    const enSemana = e.fecha >= isoDe(sem) && e.fecha <= isoDe(sumaDias(sem, 6));
     if(enSemana && !platos.has(claveNombre(l.n))) platos.set(claveNombre(l.n), { n: nombreLimpio(l.n), ficha });
     if(!ficha){ if(enSemana) sinFicha.set(claveNombre(l.n), nombreLimpio(l.n)); return; }
     (ficha.elab||[]).forEach(el => {
@@ -5146,8 +5158,8 @@ function calcularPrep(){
   const cs = evCentroSel();
   PTAREAS.filter(x => x.manual && (cs === "todos" || !x.c || x.c === cs || x.c === AMBOS)).forEach(x =>
     tareas.push({ key: x.id, manual: true, fecha: x.fecha, n: x.t || "", qMan: x.q, hecho: !!x.hecho, d: 0, dest: [], destTxt: x.dest || "", pase: false }));
-  const compras = [...C.values()].filter(c => c.fecha >= isoDe(EV.semana) && c.fecha <= isoDe(sumaDias(EV.semana, 6)))
-    .map(c => ({ ...c, enviado: !!(PTAREAS.find(x => x.id === idSeguro(`compra|${isoDe(EV.semana)}|${c.k}`)) || {}).enviado }));
+  const compras = [...C.values()].filter(c => c.fecha >= isoDe(sem) && c.fecha <= isoDe(sumaDias(sem, 6)))
+    .map(c => ({ ...c, enviado: !!(PTAREAS.find(x => x.id === idSeguro(`compra|${isoDe(sem)}|${c.k}`)) || {}).enviado }));
   return { tareas, compras, sinFicha: [...sinFicha.values()], platos: [...platos.values()] };
 }
 const qTarea = t => t.qMan !== undefined && t.qMan !== null && t.qMan !== "" ? String(t.qMan) : (t.q ? `${t.q}${t.uds ? " uds" : ""}` : "");
@@ -5175,6 +5187,44 @@ function tareasDelDia(tareas, f){
   return { hoy, adel };
 }
 
+/* ---- Lo que quedó sin hacer en días anteriores ----
+   No se pasan solas: salen en «Quedó sin hacer» y tú eliges pasarlas a hoy, darlas por hechas o quitarlas.
+   Solo las que aún sirven: las añadidas a mano y las de un servicio que es hoy o más adelante. */
+const DIAS_ATRAS = 7;
+function tareasAtrasadas(){
+  const hoy = isoDe(new Date()), desde = isoDe(sumaDias(new Date(), -DIAS_ATRAS));
+  return calcularPrep(sumaDias(new Date(), -DIAS_ATRAS)).tareas
+    .filter(t => !t.hecho && t.fecha >= desde && t.fecha < hoy && (t.manual || t.dest.some(d => d.fecha >= hoy)))
+    .sort((a,b) => a.fecha.localeCompare(b.fecha) || a.n.localeCompare(b.n, "es"));
+}
+function pendientesHtml(ls){
+  if(!ls.length) return "";
+  return `<div class="ev-box pend-box"><h3>Quedó sin hacer <span class="pend-n">${ls.length}</span></h3>
+    <div class="hint">Tareas de días anteriores sin marcar. Pásalas a hoy, márcalas si ya se hicieron o quítalas si ya no hacen falta.</div>
+    ${ls.map(t => `<div class="pend-t ${t.sug ? "sug" : ""}" data-key="${escapeHtml(t.key)}">
+        <span class="pend-d">${escapeHtml(diaCorto(t.fecha))}</span>
+        <span class="pend-x">${escapeHtml(t.n)}<small>${escapeHtml(grupoDestino(t))}</small></span>
+        <span class="q">${escapeHtml(qTarea(t))}</span>
+        <span class="pend-b"><button type="button" class="btn-ghost" data-pa="hoy">A hoy</button><button type="button" class="btn-ghost" data-pa="hecha" title="Ya se hizo">✓ Hecha</button><button type="button" class="btn-ghost" data-pa="quitar" title="Ya no hace falta" aria-label="Quitar">✕</button></span>
+      </div>`).join("")}
+    ${ls.length > 1 ? `<div class="pl-acts" style="margin-top:10px"><button type="button" class="btn-save" id="pendTodas">Pasar las ${ls.length} a hoy</button></div>` : ""}
+  </div>`;
+}
+function pasarAHoy(t){
+  const hoy = isoDe(new Date());
+  return (t.manual ? updateDoc(doc(db, "prepTareas", t.key), { fecha: hoy })
+                   : setDoc(doc(db, "prepTareas", idSeguro(t.key)), { k: t.key, fecha: hoy }, { merge: true }));
+}
+function accionPendiente(t, a, todas){
+  if(a === "hoy"){ pasarAHoy(t).then(() => toast("Pasada a hoy")).catch(() => toast("No se pudo guardar")); return; }
+  if(a === "hecha"){ marcarTarea(t); return; }
+  if(a === "quitar"){
+    if(!confirm(`¿Quitar «${t.n}»? Ya no saldrá en el calendario.`)) return;
+    (t.manual ? deleteDoc(doc(db, "prepTareas", t.key)) : setDoc(doc(db, "prepTareas", idSeguro(t.key)), { k: t.key, quitada: true }, { merge: true }))
+      .then(() => toast("Tarea quitada")).catch(() => toast("No se pudo guardar"));
+  }
+}
+
 /* ---- Vista en pantalla ---- */
 function filaTarea(t){
   const des = desgloseTarea(t);
@@ -5192,7 +5242,10 @@ function renderPrep(){
   const { tareas, compras, sinFicha, platos } = calcularPrep();
   const evs = evSemana();
   const sugeridas = platos.filter(p => p.ficha && p.ficha.sug);
-  let h = "";
+  const hoyISO = isoDe(new Date());
+  const semanaDeHoy = hoyISO >= isoDe(EV.semana) && hoyISO <= isoDe(sumaDias(EV.semana, 6));
+  const atrasadas = semanaDeHoy ? tareasAtrasadas() : [];
+  let h = pendientesHtml(atrasadas);
   // Platos de la semana y estado de su ficha
   if(platos.length){
     h += `<div class="ev-box"><h3>Fichas de los platos de la semana</h3>
@@ -5233,6 +5286,13 @@ function renderPrep(){
     row.querySelector("[data-ed]").addEventListener("click", () => abrirTarea(t));
   });
   if($("prepACompra")) $("prepACompra").addEventListener("click", () => pasarACompra(compras));
+  box.querySelectorAll(".pend-t").forEach(row => {
+    const t = atrasadas.find(x => x.key === row.dataset.key); if(!t) return;
+    row.querySelectorAll("[data-pa]").forEach(b => b.addEventListener("click", () => accionPendiente(t, b.dataset.pa)));
+  });
+  if($("pendTodas")) $("pendTodas").addEventListener("click", () => {
+    Promise.all(atrasadas.map(pasarAHoy)).then(() => toast(`${atrasadas.length} tareas pasadas a hoy`)).catch(() => toast("No se pudieron pasar todas"));
+  });
   return tareas.length + compras.length;
 }
 function marcarTarea(t){
