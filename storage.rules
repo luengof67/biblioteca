@@ -1,21 +1,36 @@
 rules_version = '2';
 
-// Biblioteca · reglas de Storage
-// Misma lista de "permitidos" que Firestore. Solo PDF e imágenes, máximo 100 MB (igual que MAX_MB en index.html).
+// Biblioteca · reglas de Storage (Fase 1: roles)
+// Misma lista "permitidos" que Firestore, con rol admin|editor|lectura.
+// Sin campo rol = editor (compatibilidad). Solo PDF e imágenes, máximo 100 MB.
+// Borrar archivos: solo admin; una cuenta antigua sin rol aún puede, para no
+// romper el reemplazo de archivos hasta que se le asigne rol en la consola.
 service firebase.storage {
   match /b/{bucket}/o {
 
+    function permiso() {
+      return firestore.get(/databases/(default)/documents/permitidos/$(request.auth.uid)).data;
+    }
     function permitido() {
       return request.auth != null
         && firestore.exists(/databases/(default)/documents/permitidos/$(request.auth.uid));
     }
+    function rol() {
+      let r = permiso().get('rol', 'editor');
+      return r in ['admin', 'editor', 'lectura'] ? r : 'editor';
+    }
+    function puedeEditar() { return permitido() && rol() in ['admin', 'editor']; }
+    function puedeBorrar() {
+      return permitido() && (rol() == 'admin' || !('rol' in permiso()));
+    }
 
     match /archivos/{nombre} {
-      allow read, delete: if permitido();
-      allow create: if permitido()
+      allow read: if permitido();
+      allow create: if puedeEditar()
         && request.resource.size <= 100 * 1024 * 1024
         && (request.resource.contentType == 'application/pdf'
             || request.resource.contentType.matches('image/.*'));
+      allow delete: if puedeBorrar();
       allow update: if false;
     }
 

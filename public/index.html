@@ -846,6 +846,7 @@
     <input id="email" type="email" placeholder="Correo electrónico" autocomplete="username">
     <input id="password" type="password" placeholder="Contraseña" autocomplete="current-password">
     <button id="loginBtn">Entrar</button>
+    <button class="ghost" id="forgotBtn" type="button">He olvidado mi contraseña</button>
     <div class="err" id="authErr"></div>
   </div>
 </div>
@@ -919,7 +920,10 @@
   <div class="subfilters hidden" id="subfilters"></div>
   <div class="hoybar hidden" id="hoybar"></div>
   <div class="countrow"><div class="count" id="count"></div>
-    <span><button class="linkbtn" id="ftBtn" style="margin-right:14px">▦ Foto → tabla rellenable</button>
+    <span><button class="linkbtn hidden" id="papeleraBtn" style="margin-right:14px">🗑 Papelera</button>
+    <button class="linkbtn hidden" id="restoreBtn" style="margin-right:14px">⇪ Restaurar copia</button>
+    <input type="file" id="restoreFile" accept="application/json,.json" class="hidden">
+    <button class="linkbtn" id="ftBtn" style="margin-right:14px">▦ Foto → tabla rellenable</button>
     <button class="linkbtn hidden" id="histBtn">☰ Pedidos hechos</button>
     <button class="linkbtn hidden" id="cpProvBtn" style="margin-left:14px">⇣ Importar proveedores de ComparaPrecios</button></span></div>
   <div class="grid" id="grid"></div>
@@ -930,6 +934,24 @@
 <!-- Área que se imprime -->
 <div id="printArea"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- Modal: papelera (borrado suave, 30 días) -->
+<div class="overlay" id="papeleraOverlay">
+  <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="papeleraTitle">
+    <div class="mhead">
+      <h2 id="papeleraTitle">Papelera</h2>
+      <button class="close" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="mbody">
+      <p style="margin:0 0 12px">Lo eliminado se guarda aquí 30 días. Solo un administrador puede restaurar o borrar definitivamente.</p>
+      <div id="papeleraList"></div>
+    </div>
+    <div class="mfoot">
+      <button class="btn-ghost hidden" id="papeleraLimpiar">Borrar definitivamente los de más de 30 días</button>
+      <button class="btn-ghost" data-close>Cerrar</button>
+    </div>
+  </div>
+</div>
 
 <!-- Modal: añadir / editar -->
 <div class="overlay" id="addOverlay">
@@ -1467,7 +1489,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged }
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
          collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, orderBy, serverTimestamp, deleteField,
@@ -1547,6 +1569,57 @@ let EVENTOS = [];   // eventos (planning de cocina)
 let unsubPrep = null;
 let PFICHAS = [];   // fichas de preparación por plato
 let PTAREAS = [];   // estado de las tareas y tareas a mano
+// Permiso de la cuenta (documento permitidos/{uid}: rol y centros).
+// Compatibilidad: sin campo rol = editor de ambos centros, como hasta ahora.
+let PERMISO = { rol: "editor", centros: [] };
+let BORRADOS = { documentos: [], eventos: [], pedidos: [] };   // papelera (borrado suave)
+const miEmail = () => (auth.currentUser && auth.currentUser.email) || "";
+const esAdmin = () => PERMISO.rol === "admin";
+const puedeEditar = () => PERMISO.rol === "admin" || PERMISO.rol === "editor";
+const centrosPermitidos = () => (PERMISO.centros || []).filter(c => ["guadiana", "hotel2"].includes(c));
+const sinRestriccionCentro = () => esAdmin() || !centrosPermitidos().length || (PERMISO.centros || []).includes(AMBOS);
+function centroPermitidoApp(c){
+  if(sinRestriccionCentro() || !c) return true;
+  if(c === AMBOS) return centrosPermitidos().length >= 2;
+  return centrosPermitidos().includes(c);
+}
+// Sellos de auditoría para las escrituras principales.
+const selloCreacion = () => ({ creadoPor: miEmail(), creadoEn: serverTimestamp(), createdAt: serverTimestamp() });
+const selloEdicion = () => ({ editadoPor: miEmail(), editadoEn: serverTimestamp(), updatedAt: serverTimestamp() });
+function aplicarPermisos(){
+  const lectura = !puedeEditar();
+  ["openAdd", "openImport", "ftBtn"].forEach(id => $(id).classList.toggle("hidden", lectura));
+  $("backupBtn").classList.toggle("hidden", lectura);
+  $("papeleraBtn").classList.toggle("hidden", lectura);
+  $("restoreBtn").classList.toggle("hidden", !esAdmin());
+  $("papeleraLimpiar").classList.toggle("hidden", !esAdmin());
+  renderCentros();
+}
+async function cargarPermiso(user){
+  PERMISO = { rol: "editor", centros: [] };
+  try{
+    const snap = await getDoc(doc(db, "permitidos", user.uid));
+    if(!snap.exists()) return false;
+    const d = snap.data() || {};
+    PERMISO = {
+      rol: ["admin", "editor", "lectura"].includes(d.rol) ? d.rol : "editor",
+      centros: Array.isArray(d.centros) ? d.centros.filter(c => ["guadiana", "hotel2", "ambos"].includes(c)) : [],
+    };
+  }catch(_){ /* sin red o reglas antiguas: se sigue como editor y mandan las reglas */ }
+  aplicarPermisos();
+  return true;
+}
+// Consulta respetando la restricción por centro (las reglas no filtran: hay que pedir solo lo permitido).
+function consultaCentro(nombre, campo, orden, dir){
+  const col = collection(db, nombre);
+  if(sinRestriccionCentro()) return query(col, orderBy(orden, dir));
+  return query(col, where(campo, "in", [...centrosPermitidos(), AMBOS]));
+}
+const fechaMs = v => !v ? 0 : typeof v.toDate === "function" ? v.toDate().getTime()
+  : typeof v === "number" ? v : (Date.parse(v) || 0);
+function ordenarPor(arr, campo, dir){
+  return arr.sort((a, b) => (fechaMs(a[campo]) - fechaMs(b[campo])) * (dir === "desc" ? -1 : 1));
+}
 function pararSuscripciones(){
   if(unsub){ unsub(); unsub = null; }
   if(unsubPed){ unsubPed(); unsubPed = null; }
@@ -1582,6 +1655,12 @@ async function doLogin(){
   }
 }
 loginBtn.addEventListener("click", doLogin);
+$("forgotBtn").addEventListener("click", async () => {
+  const email = $("email").value.trim();
+  if(!email){ $("authErr").textContent = "Escribe tu correo y pulsa de nuevo «He olvidado mi contraseña»."; $("email").focus(); return; }
+  try{ await sendPasswordResetEmail(auth, email); }catch(_){ /* mensaje neutro: no se confirma si la cuenta existe */ }
+  $("authErr").textContent = "Si ese correo tiene cuenta, te llegará un enlace para crear una contraseña nueva. Revisa también la carpeta de spam.";
+});
 $("password").addEventListener("keydown", e=>{ if(e.key==="Enter") doLogin(); });
 $("email").addEventListener("keydown", e=>{ if(e.key==="Enter") $("password").focus(); });
 $("logoutBtn").addEventListener("click", ()=>signOut(auth));
@@ -1591,9 +1670,12 @@ $("naCopy").addEventListener("click", async ()=>{
   catch(_){ toast("Mantén pulsado el código para copiarlo"); }
 });
 
-onAuthStateChanged(auth, user => {
+onAuthStateChanged(auth, async user => {
   if(user){
     $("authScreen").classList.add("hidden"); $("noAccess").classList.add("hidden"); $("app").classList.remove("hidden");
+    const permitido = await cargarPermiso(user);
+    if(!permitido){ showNoAccess(user); return; }
+    if(auth.currentUser !== user) return;
     subscribeDocs(user);
     // Acceso directo a la lista: biblioteca-cocina.web.app/#lista
     if(location.hash === "#lista") setTimeout(abrirLista, 300);
@@ -1603,6 +1685,7 @@ onAuthStateChanged(auth, user => {
     closeAllOverlays();
     $("app").classList.add("hidden"); $("noAccess").classList.add("hidden"); $("authScreen").classList.remove("hidden");
     loginBtn.disabled=false; loginBtn.textContent="Entrar"; $("password").value=""; DOCS=[]; firstPaint=true;
+    PERMISO = { rol: "editor", centros: [] }; BORRADOS = { documentos: [], eventos: [], pedidos: [] };
   }
 });
 
@@ -1617,9 +1700,11 @@ function showNoAccess(user){
 function subscribeDocs(user){
   if(unsub) unsub();
   $("grid").innerHTML = `<div class="loading">Cargando…</div>`;
-  const q = query(collection(db, COL), orderBy("createdAt", "desc"));
+  const q = consultaCentro(COL, "centro", "createdAt", "desc");
   unsub = onSnapshot(q, { includeMetadataChanges:true }, snap => {
-    DOCS = snap.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:"estimate" }), _pend:d.metadata.hasPendingWrites }));
+    const todos = ordenarPor(snap.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:"estimate" }), _pend:d.metadata.hasPendingWrites })), "createdAt", "desc");
+    DOCS = todos.filter(d => !d.borrado);
+    BORRADOS.documentos = todos.filter(d => d.borrado);
     setOffline(!navigator.onLine);
     render();
   }, err => {
@@ -1628,23 +1713,27 @@ function subscribeDocs(user){
   });
   // Pedidos hechos (historial)
   if(unsubPed) unsubPed();
-  unsubPed = onSnapshot(query(collection(db, "pedidos"), orderBy("createdAt", "desc")), { includeMetadataChanges:false }, snap => {
-    const todos = snap.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:"estimate" }) }));
-    PEDIDOS = todos.filter(p => p.estado !== "preparado");
-    PREPARADOS = todos.filter(p => p.estado === "preparado");
+  unsubPed = onSnapshot(consultaCentro("pedidos", "centro", "createdAt", "desc"), { includeMetadataChanges:false }, snap => {
+    const todos = ordenarPor(snap.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:"estimate" }) })), "createdAt", "desc");
+    BORRADOS.pedidos = todos.filter(p => p.borrado);
+    PEDIDOS = todos.filter(p => !p.borrado && p.estado !== "preparado");
+    PREPARADOS = todos.filter(p => !p.borrado && p.estado === "preparado");
     if($("histOverlay").classList.contains("show")) renderHist();
     renderHoy();
   }, () => { PEDIDOS = []; PREPARADOS = []; });
   // Lista de la compra (compartida, en tiempo real)
   if(unsubLista) unsubLista();
-  unsubLista = onSnapshot(query(collection(db, "compra"), orderBy("createdAt", "asc")), { includeMetadataChanges:false }, snap => {
-    LISTA = snap.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:"estimate" }) }));
+  unsubLista = onSnapshot(consultaCentro("compra", "c", "createdAt", "asc"), { includeMetadataChanges:false }, snap => {
+    LISTA = ordenarPor(snap.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:"estimate" }) })), "createdAt", "asc");
     renderLista();
   }, () => { LISTA = []; renderLista(); });
   // Eventos (planning de cocina)
   if(unsubEv) unsubEv();
-  unsubEv = onSnapshot(query(collection(db, "eventos"), orderBy("fecha", "asc")), { includeMetadataChanges:false }, snap => {
-    EVENTOS = snap.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:"estimate" }) }));
+  unsubEv = onSnapshot(consultaCentro("eventos", "centro", "fecha", "asc"), { includeMetadataChanges:false }, snap => {
+    const todos = snap.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:"estimate" }) }))
+      .sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || "")));
+    EVENTOS = todos.filter(e => !e.borrado);
+    BORRADOS.eventos = todos.filter(e => e.borrado);
     renderEventos();
   }, () => { EVENTOS = []; renderEventos(); });
   // Preparaciones: fichas por plato y estado de las tareas
@@ -1721,6 +1810,7 @@ function datosFormulario(old){
 }
 
 async function saveDoc(){
+  if(!puedeEditar()){ alert("Tu cuenta es de solo lectura."); return; }
   const files = [...$("f-file").files];
   if(!editingId && files.length > 1) return saveMany(files);
 
@@ -1760,8 +1850,8 @@ async function saveDoc(){
 
     btn.textContent = "Guardando…";
     let write;
-    if(old){ data.updatedAt = serverTimestamp(); write = updateDoc(doc(db, COL, old.id), data); }
-    else   { data.createdAt = serverTimestamp(); write = addDoc(collection(db, COL), data); }
+    if(old){ Object.assign(data, selloEdicion()); write = updateDoc(doc(db, COL, old.id), data); }
+    else   { Object.assign(data, selloCreacion()); write = addDoc(collection(db, COL), data); }
     write.catch(()=>{});
     // Si en 8 s no hay respuesta del servidor, queda guardado en el móvil y se sube solo al volver la red.
     const res = await Promise.race([ write.then(()=>"ok"), sleep(8000).then(()=>"cola") ]);
@@ -1811,7 +1901,7 @@ async function saveMany(files){
         ...comunes,
         title: tituloDeArchivo(file.name),
         filePath:path, fileName:f.name, fileType:f.type, fileSize:f.size,
-        createdAt: serverTimestamp(),
+        ...selloCreacion(),
       };
       const write = addDoc(collection(db, COL), data);
       write.catch(()=>{});
@@ -1832,20 +1922,98 @@ async function saveMany(files){
   if(fallos.length) alert(`No se pudieron subir ${fallos.length} de ${n}:\n\n${fallos.join("\n")}`);
 }
 
+/* ==================== PAPELERA (borrado suave, 30 días) ====================
+   Eliminar ya no borra: marca borrado:true y desaparece de las vistas.
+   Solo un administrador restaura o borra definitivamente desde la Papelera.
+   Los archivos de Storage se conservan hasta el borrado definitivo. */
+const selloBorrado = () => ({ borrado: true, borradoEn: serverTimestamp(), borradoPor: miEmail(), ...selloEdicion() });
+async function mandarAPapelera(nombre, id){
+  await updateDoc(doc(db, nombre, id), selloBorrado());
+}
 async function removeDoc(id){
   const d = DOCS.find(x=>x.id===id); if(!d) return;
-  const extras = (d.archivos||[]).map(a => a.path).filter(Boolean);
-  const nArch = (d.filePath ? 1 : 0) + extras.length;
-  if(nArch && !navigator.onLine){ alert("Necesitas conexión para eliminar una ficha que tiene archivos."); return; }
-  if(!confirm(`¿Eliminar «${d.title}»?${nArch === 1 ? " Se borrará también su archivo." : nArch > 1 ? ` Se borrarán también sus ${nArch} archivos.` : ""}`)) return;
+  if(!puedeEditar()){ alert("Tu cuenta es de solo lectura."); return; }
+  if(!confirm(`¿Mover «${d.title}» a la papelera? Se podrá restaurar durante 30 días.`)) return;
   try{
-    const write = deleteDoc(doc(db, COL, id));
+    const write = mandarAPapelera(COL, id);
     write.catch(()=>{});
-    const res = await Promise.race([ write.then(()=>"ok"), sleep(8000).then(()=>"cola") ]);
-    if(res === "ok"){ await borrarArchivo(d.filePath); extras.forEach(borrarArchivo); }
+    await Promise.race([ write.then(()=>"ok"), sleep(8000).then(()=>"cola") ]);
     closeOverlay("viewOverlay");
-    toast("Ficha eliminada");
+    toast("Ficha movida a la papelera");
   }catch(e){ alert("No se pudo eliminar. Inténtalo de nuevo."); }
+}
+const ETIQUETA_PAPELERA = { documentos: "Ficha", eventos: "Evento", pedidos: "Pedido" };
+function tituloPapelera(nombre, d){
+  if(nombre === "eventos") return `${d.cliente || "Evento"}${d.fecha ? " · " + d.fecha : ""}`;
+  if(nombre === "pedidos") return `${d.prov || "Pedido"}${d.entrega ? " · entrega " + d.entrega : ""}`;
+  return d.title || "Ficha";
+}
+function itemsPapelera(){
+  const items = [];
+  for(const nombre of Object.keys(BORRADOS))
+    for(const d of BORRADOS[nombre])
+      if(esAdmin() || d.borradoPor === miEmail()) items.push({ nombre, d });
+  return items.sort((a, b) => fechaMs(b.d.borradoEn) - fechaMs(a.d.borradoEn));
+}
+function abrirPapelera(){
+  const items = itemsPapelera();
+  const caja = $("papeleraList");
+  if(!items.length){
+    caja.innerHTML = `<p style="margin:0">La papelera está vacía${esAdmin() ? "" : " (solo ves lo que has eliminado tú)"}.</p>`;
+  }else{
+    caja.innerHTML = items.map(({ nombre, d }) => {
+      const dias = Math.floor((Date.now() - fechaMs(d.borradoEn)) / 86400000);
+      const cuando = fechaMs(d.borradoEn) ? new Date(fechaMs(d.borradoEn)).toLocaleDateString("es-ES") : "";
+      return `<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line,#e5e0d5)">
+        <div><b>${escapeHtml(tituloPapelera(nombre, d))}</b>
+          <div style="font-size:12.5px;opacity:.75">${ETIQUETA_PAPELERA[nombre]}${d.centro ? " · " + escapeHtml(centroShort(d.centro)) : ""} · eliminado ${cuando}${d.borradoPor ? " por " + escapeHtml(d.borradoPor) : ""} · hace ${dias} día(s)</div></div>
+        ${esAdmin() ? `<span style="white-space:nowrap"><button class="btn-ghost" data-restaurar="${nombre}:${d.id}">Restaurar</button>
+        <button class="btn-ghost" data-borrar-def="${nombre}:${d.id}">Borrar definitivo</button></span>` : ""}
+      </div>`;
+    }).join("");
+    caja.querySelectorAll("[data-restaurar]").forEach(b => b.addEventListener("click", () => restaurarDePapelera(...b.dataset.restaurar.split(":"))));
+    caja.querySelectorAll("[data-borrar-def]").forEach(b => b.addEventListener("click", () => borrarDefinitivo(...b.dataset.borrarDef.split(":"))));
+  }
+  show("papeleraOverlay");
+}
+async function restaurarDePapelera(nombre, id){
+  if(!esAdmin()) return;
+  try{
+    await updateDoc(doc(db, nombre, id), { borrado: false, borradoEn: deleteField(), borradoPor: deleteField(), ...selloEdicion() });
+    toast("Restaurado");
+    setTimeout(abrirPapelera, 400);
+  }catch(_){ alert("No se pudo restaurar."); }
+}
+async function borrarDefinitivo(nombre, id){
+  if(!esAdmin()) return;
+  const d = (BORRADOS[nombre] || []).find(x => x.id === id);
+  if(!confirm(`¿Borrar definitivamente «${d ? tituloPapelera(nombre, d) : ""}»? Esto ya no se puede deshacer.`)) return;
+  try{
+    await deleteDoc(doc(db, nombre, id));
+    if(nombre === "documentos" && d){
+      borrarArchivo(d.filePath);
+      (d.archivos || []).forEach(a => borrarArchivo(a.path));
+    }
+    toast("Borrado definitivo hecho");
+    setTimeout(abrirPapelera, 400);
+  }catch(_){ alert("No se pudo borrar definitivamente."); }
+}
+async function limpiarPapelera(){
+  if(!esAdmin()) return;
+  const limite = Date.now() - 30 * 86400000;
+  const viejos = itemsPapelera().filter(({ d }) => fechaMs(d.borradoEn) && fechaMs(d.borradoEn) < limite);
+  if(!viejos.length){ toast("No hay nada con más de 30 días"); return; }
+  if(!confirm(`¿Borrar definitivamente ${viejos.length} elemento(s) con más de 30 días en la papelera?`)) return;
+  let ok = 0;
+  for(const { nombre, d } of viejos){
+    try{
+      await deleteDoc(doc(db, nombre, d.id));
+      if(nombre === "documentos"){ borrarArchivo(d.filePath); (d.archivos || []).forEach(a => borrarArchivo(a.path)); }
+      ok++;
+    }catch(_){}
+  }
+  toast(`Papelera limpia: ${ok} borrado(s) definitivo(s)`);
+  setTimeout(abrirPapelera, 400);
 }
 
 /* ==================== UTILIDADES ==================== */
@@ -2232,7 +2400,9 @@ async function printFile(){
 /* ==================== RENDER ==================== */
 function renderCentros(){
   const el = $("centros");
-  const opts = [{id:"todos", short:"Todos"}, ...CENTROS];
+  const visibles = sinRestriccionCentro() ? CENTROS : CENTROS.filter(c => centrosPermitidos().includes(c.id));
+  if(activeCentro !== "todos" && !visibles.some(c => c.id === activeCentro)) activeCentro = "todos";
+  const opts = [{id:"todos", short:"Todos"}, ...visibles];
   el.innerHTML = opts.map(c => `<button class="centro ${activeCentro===c.id?'active':''}" role="tab" aria-selected="${activeCentro===c.id}" data-centro="${c.id}">${escapeHtml(c.short)}</button>`).join("");
   el.querySelectorAll(".centro").forEach(b => b.addEventListener("click", () => {
     activeCentro = b.dataset.centro; store.set("bib.centro", activeCentro); render();
@@ -2378,8 +2548,9 @@ function openViewer(id){
       <button class="btn-vprint native-only" data-act="open-out">${ICO.open} Abrir fuera</button>
       <button class="btn-vprint" data-act="share" style="color:var(--frio);border-color:var(--frio)">${ICO.share} ${d.cat === "libros" && !isImg(d) ? "Compartir páginas" : "Compartir"}</button>`
     : d.link ? `<a class="btn-vprint" href="${escapeHtml(d.link)}" target="_blank" rel="noopener">${ICO.open} Abrir en Drive</a>` : "";
-  const meta = (extra) => `<div class="viewer-meta">
-      <div class="left"><button class="btn-del" data-act="del">Eliminar</button><button class="btn-vprint" data-act="edit">${ICO.edit} Editar</button></div>
+  const auditoria = d.editadoPor ? `<div style="font-size:12px;opacity:.7;padding:6px 2px">Última edición: ${escapeHtml(d.editadoPor)}${fechaMs(d.editadoEn) ? " · " + new Date(fechaMs(d.editadoEn)).toLocaleString("es-ES") : ""}</div>` : "";
+  const meta = (extra) => auditoria + `<div class="viewer-meta">
+      <div class="left">${puedeEditar() ? `<button class="btn-del" data-act="del">Eliminar</button><button class="btn-vprint" data-act="edit">${ICO.edit} Editar</button>` : ""}</div>
       <div class="actions">${extra}${fileBtns}</div></div>`;
 
   if(d.cat === "proveedores"){
@@ -2407,7 +2578,7 @@ function openViewer(id){
       ${archivosHtml(d, "catalogos")}
       <div id="provMedia"></div>
       <div class="viewer-meta">
-        <div class="left"><button class="btn-del" data-act="del">Eliminar</button><button class="btn-vprint" data-act="edit">${ICO.edit} Editar</button></div>
+        <div class="left">${puedeEditar() ? `<button class="btn-del" data-act="del">Eliminar</button><button class="btn-vprint" data-act="edit">${ICO.edit} Editar</button>` : ""}</div>
         <div class="actions"><button class="btn-vprint" data-act="pedido" style="color:var(--prov);border-color:var(--prov)">${ICO.list} Hacer pedido</button>
           <button class="btn-vprint web-only" data-act="print-one">${ICO.print} Imprimir ficha</button>
           <span id="provFileBtns" class="hidden" style="display:contents">
@@ -2440,7 +2611,7 @@ function openViewer(id){
   on("prep-abrir", e => abrirPedido(d.id, PREPARADOS.find(p => p.id === e.currentTarget.dataset.id)));
   on("prep-del", async e => {
     if(!confirm("¿Descartar este pedido preparado?")) return;
-    try{ await deleteDoc(doc(db, "pedidos", e.currentTarget.dataset.id)); toast("Pedido descartado"); openViewer(d.id); }catch(err){ alert("No se pudo descartar."); }
+    try{ await mandarAPapelera("pedidos", e.currentTarget.dataset.id); toast("Pedido movido a la papelera"); openViewer(d.id); }catch(err){ alert("No se pudo descartar."); }
   });
   on("print-rec", () => printReceta(d.id, (VS && VS.factor) || 1));
   on("convertir", e => convertirPdf(d, e.currentTarget));
@@ -2907,8 +3078,8 @@ function guardarPF(g, via){
     via: via === "preparado" ? "" : via, estado: via === "preparado" ? "preparado" : "enviado", origen:"hoja",
     por:(auth.currentUser && auth.currentUser.email) || "" };
   try{
-    if(g.savedId) updateDoc(doc(db, "pedidos", g.savedId), data).catch(()=>{});
-    else { data.createdAt = serverTimestamp(); const ref = doc(collection(db, "pedidos")); g.savedId = ref.id; setDoc(ref, data).catch(()=>{}); }
+    if(g.savedId){ Object.assign(data, selloEdicion()); updateDoc(doc(db, "pedidos", g.savedId), data).catch(()=>{}); }
+    else { Object.assign(data, selloCreacion()); const ref = doc(collection(db, "pedidos")); g.savedId = ref.id; setDoc(ref, data).catch(()=>{}); }
   }catch(e){ console.warn("No se pudo guardar el pedido", e); }
 }
 function accionPF(g, act){
@@ -3244,7 +3415,7 @@ async function ftGuardar(){
     const cat = $("ftCat").value;
     const data = { title:doc.titulo.slice(0,200), cat, centro: activeCentro !== "todos" ? activeCentro : CENTRO_FICHAS_ANTIGUAS,
       tags:["rellenable"], desc:"Documento con casillas de precio generado desde una foto.",
-      filePath:path, fileName:nombre, fileType:"application/pdf", fileSize:file.size, createdAt:serverTimestamp() };
+      filePath:path, fileName:nombre, fileType:"application/pdf", fileSize:file.size, ...selloCreacion() };
     const w = addDoc(collection(db, COL), data); w.catch(()=>{});
     await Promise.race([ w, sleep(8000) ]);
     toast("Guardado en la Biblioteca");
@@ -3254,28 +3425,91 @@ async function ftGuardar(){
   }finally{ b.disabled = false; b.textContent = "Guardar en la Biblioteca"; }
 }
 
-/* ==================== COPIA DE SEGURIDAD ====================
-   Descarga un .json con todas las fichas (datos, productos, recetas y la ruta de cada
-   archivo). Los archivos en sí siguen en Firebase Storage. */
+/* ==================== COPIA DE SEGURIDAD COMPLETA Y RESTAURACIÓN ====================
+   JSON con documentos, eventos, pedidos, compra, prepFichas y prepTareas
+   (incluida la papelera). Los archivos de Storage NO van dentro: van sus rutas
+   (filePath / archivos[].path), así que la copia no sustituye a una copia del bucket.
+   Restaurar: solo admin, fusiona por id y nunca borra nada. */
+const COLECCIONES_COPIA = ["documentos", "eventos", "pedidos", "compra", "prepFichas", "prepTareas"];
+function datosCopia(){
+  return {
+    documentos: [...DOCS, ...BORRADOS.documentos],
+    eventos: [...EVENTOS, ...BORRADOS.eventos],
+    pedidos: [...PEDIDOS, ...PREPARADOS, ...BORRADOS.pedidos],
+    compra: LISTA,
+    prepFichas: PFICHAS,
+    prepTareas: PTAREAS,
+  };
+}
 function exportarCopia(){
   const limpio = v => {
     if(v && typeof v.toDate === "function") return v.toDate().toISOString();
     if(Array.isArray(v)) return v.map(limpio);
-    if(v && typeof v === "object"){ const o = {}; for(const [k,x] of Object.entries(v)) if(!k.startsWith("_")) o[k] = limpio(x); return o; }
+    if(v && typeof v === "object"){ const o = {}; for(const [k, x] of Object.entries(v)) if(!k.startsWith("_")) o[k] = limpio(x); return o; }
     return v;
   };
-  const fichas = DOCS.map(limpio);
-  const porCat = {};
-  fichas.forEach(f => { porCat[f.cat] = (porCat[f.cat]||0) + 1; });
-  const copia = { app:"Biblioteca de cocina", proyecto:"biblioteca-cocina", fecha:new Date().toISOString(),
-                  total:fichas.length, porCategoria:porCat, fichas };
-  const blob = new Blob([JSON.stringify(copia, null, 2)], { type:"application/json" });
+  const datos = datosCopia();
+  const colecciones = {};
+  const totales = {};
+  for(const nombre of COLECCIONES_COPIA){
+    colecciones[nombre] = datos[nombre].map(limpio);
+    totales[nombre] = colecciones[nombre].length;
+  }
+  const copia = {
+    app: "Biblioteca de cocina", proyecto: "biblioteca-cocina", formato: 2,
+    fecha: new Date().toISOString(), exportadaPor: miEmail(),
+    alcance: sinRestriccionCentro() ? "todos los centros" : "solo centros permitidos a esta cuenta: " + centrosPermitidos().join(", "),
+    nota: "Los archivos de Storage no van dentro de este JSON; solo sus rutas (filePath, archivos[].path).",
+    totales, colecciones,
+  };
+  const blob = new Blob([JSON.stringify(copia, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = url; a.download = `biblioteca-copia-${hoyISO()}.json`;
+  a.href = url; a.download = `biblioteca-copia-completa-${hoyISO()}.json`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
-  toast(`Copia descargada · ${fichas.length} fichas`);
+  toast("Copia completa descargada · " + COLECCIONES_COPIA.map(n => `${n}: ${totales[n]}`).join(" · "));
+}
+const CAMPOS_FECHA = ["createdAt", "updatedAt", "creadoEn", "editadoEn", "borradoEn", "hechoAt"];
+function validarCopia(copia){
+  if(!copia || typeof copia !== "object") throw new Error("El archivo no es una copia válida.");
+  // Formato antiguo (solo fichas): se acepta como documentos.
+  if(Array.isArray(copia.fichas) && !copia.colecciones) copia = { ...copia, colecciones: { documentos: copia.fichas } };
+  if(copia.app !== "Biblioteca de cocina" || !copia.colecciones || typeof copia.colecciones !== "object")
+    throw new Error("El archivo no parece una copia de la Biblioteca.");
+  for(const nombre of Object.keys(copia.colecciones)){
+    if(!COLECCIONES_COPIA.includes(nombre)) throw new Error(`Colección desconocida en la copia: ${nombre}`);
+    const arr = copia.colecciones[nombre];
+    if(!Array.isArray(arr)) throw new Error(`La colección ${nombre} no es una lista.`);
+    for(const d of arr)
+      if(!d || typeof d !== "object" || typeof d.id !== "string" || !d.id || d.id.includes("/"))
+        throw new Error(`Hay un documento sin id válido en ${nombre}. No se ha restaurado nada.`);
+  }
+  return copia;
+}
+async function restaurarCopia(file){
+  if(!esAdmin()){ alert("Solo un administrador puede restaurar una copia."); return; }
+  let copia;
+  try{ copia = validarCopia(JSON.parse(await file.text())); }
+  catch(e){ alert("No se ha restaurado nada. " + e.message); return; }
+  const resumen = COLECCIONES_COPIA
+    .map(n => `${n}: ${(copia.colecciones[n] || []).length}`)
+    .join("\n");
+  if(!confirm(`Restaurar esta copia del ${copia.fecha || "—"}?\n\n${resumen}\n\nSe fusiona por id: actualiza/crea esos documentos y NO borra nada de lo que haya ahora.`)) return;
+  const informe = [];
+  for(const nombre of COLECCIONES_COPIA){
+    let ok = 0, fallos = 0;
+    for(const original of copia.colecciones[nombre] || []){
+      const { id, ...datos } = original;
+      for(const k of Object.keys(datos)) if(k.startsWith("_")) delete datos[k];
+      for(const k of CAMPOS_FECHA)
+        if(typeof datos[k] === "string" && !isNaN(Date.parse(datos[k]))) datos[k] = new Date(datos[k]);
+      try{ await setDoc(doc(db, nombre, id), datos, { merge: true }); ok++; }
+      catch(_){ fallos++; }
+    }
+    informe.push(`${nombre}: ${ok} restaurado(s)${fallos ? `, ${fallos} con error` : ""}`);
+  }
+  alert("Restauración terminada.\n\n" + informe.join("\n"));
 }
 
 /* ==================== PEDIDOS ==================== */
@@ -3445,9 +3679,10 @@ function guardarPedido(via){
     por:(auth.currentUser && auth.currentUser.email) || "" };
   try{
     if(PED.savedId){
+      Object.assign(data, selloEdicion());
       updateDoc(doc(db, "pedidos", PED.savedId), data).catch(()=>{});
     }else{
-      data.createdAt = serverTimestamp();
+      Object.assign(data, selloCreacion());
       const ref = doc(collection(db, "pedidos"));
       PED.savedId = ref.id;
       setDoc(ref, data).catch(()=>{});
@@ -3515,8 +3750,8 @@ function renderHist(){
   $("histList").querySelectorAll(".hrow").forEach(b => b.addEventListener("click", () => { HIST_ABIERTO = HIST_ABIERTO === b.dataset.id ? null : b.dataset.id; renderHist(); }));
   $("histList").querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", async e => {
     e.stopPropagation();
-    if(!confirm("¿Eliminar este pedido del historial?")) return;
-    try{ await deleteDoc(doc(db, "pedidos", b.dataset.del)); toast("Pedido eliminado"); }catch(err){ alert("No se pudo eliminar."); }
+    if(!confirm("¿Mover este pedido a la papelera? Se podrá restaurar durante 30 días.")) return;
+    try{ await mandarAPapelera("pedidos", b.dataset.del); toast("Pedido movido a la papelera"); }catch(err){ alert("No se pudo eliminar."); }
   }));
 }
 /* ---- Relación de pedidos por día de entrega ---- */
@@ -3700,7 +3935,7 @@ async function cpActualizarTodos(){
       const usados = new Set(productos.map(p => p.cp).filter(Boolean));
       res.nuevos += items.filter(i => !usados.has(i.id) && !productos.some(p => norm(p.n) === norm(i.n))).length;
       if(cambios){
-        await updateDoc(doc(db, COL, d.id), { productos, updatedAt: serverTimestamp() });
+        await updateDoc(doc(db, COL, d.id), { productos, ...selloEdicion() });
         res.provs++; res.precios += cambios;
       }
     }catch(e){ res.errores.push(d.title); }
@@ -3776,7 +4011,7 @@ async function cpProvAplicar(){
     try{
       const productos = conProductos ? (await cpUltimosPrecios(p.id)).map(it => ({ n:it.n, f:it.f, p:it.p, fecha:it.fecha, cp:it.id })) : [];
       if(p.ficha){
-        const upd = { cpProveedor:p.id, updatedAt:serverTimestamp() };
+        const upd = { cpProveedor:p.id, ...selloEdicion() };
         if(productos.length && !(p.ficha.productos||[]).length){ upd.productos = productos; nProd += productos.length; }
         await updateDoc(doc(db, COL, p.ficha.id), upd);
         enlazadas++;
@@ -4479,8 +4714,8 @@ async function guardarReceta(){
   const old = IMP.editId ? DOCS.find(x=>x.id===IMP.editId) : null;
   try{
     let write;
-    if(old){ data.updatedAt = serverTimestamp(); write = updateDoc(doc(db, COL, old.id), data); }
-    else   { data.createdAt = serverTimestamp(); write = addDoc(collection(db, COL), data); }
+    if(old){ Object.assign(data, selloEdicion()); write = updateDoc(doc(db, COL, old.id), data); }
+    else   { Object.assign(data, selloCreacion()); write = addDoc(collection(db, COL), data); }
     write.catch(()=>{});
     const res = await Promise.race([ write.then(()=>"ok"), sleep(8000).then(()=>"cola") ]);
     closeOverlay("impOverlay");
@@ -5031,8 +5266,8 @@ async function guardarEvento(){
   $("ef-guardar").disabled = true;
   try{
     let write;
-    if(EV.editId){ data.updatedAt = serverTimestamp(); write = updateDoc(doc(db, "eventos", EV.editId), data); }
-    else { data.createdAt = serverTimestamp(); write = addDoc(collection(db, "eventos"), data); }
+    if(EV.editId){ Object.assign(data, selloEdicion()); write = updateDoc(doc(db, "eventos", EV.editId), data); }
+    else { Object.assign(data, selloCreacion()); write = addDoc(collection(db, "eventos"), data); }
     // Sin conexión la escritura queda en cola: no esperamos al servidor
     await Promise.race([write, sleep(navigator.onLine ? 8000 : 300)]);
     write.catch(err => { console.error(err); alert("No se pudo guardar el evento en el servidor."); });
@@ -5046,10 +5281,10 @@ async function guardarEvento(){
   }
 }
 async function borrarEvento(){
-  if(!EV.editId) return;
+  if(!EV.editId || !puedeEditar()) return;
   const e = EVENTOS.find(x => x.id === EV.editId);
-  if(!confirm(`¿Eliminar el evento «${e ? e.cliente : ""}»${e ? " del " + evDiaLargo(e.fecha) : ""}?`)) return;
-  try{ deleteDoc(doc(db, "eventos", EV.editId)).catch(()=>{}); closeOverlay("evFormOverlay"); toast("Evento eliminado"); }
+  if(!confirm(`¿Mover a la papelera el evento «${e ? e.cliente : ""}»${e ? " del " + evDiaLargo(e.fecha) : ""}? Se podrá restaurar durante 30 días.`)) return;
+  try{ mandarAPapelera("eventos", EV.editId).catch(()=>{}); closeOverlay("evFormOverlay"); toast("Evento movido a la papelera"); }
   catch(_){ alert("No se pudo eliminar."); }
 }
 
@@ -5353,7 +5588,7 @@ async function guardarFicha(){
     return o;
   });
   if(!PREP.fichaClave){ closeOverlay("prepFichaOverlay"); return; }
-  const data = { plato: PREP.fichaPlato.slice(0, 200), clave: PREP.fichaClave, sug: false, elab, updatedAt: serverTimestamp(),
+  const data = { plato: PREP.fichaPlato.slice(0, 200), clave: PREP.fichaClave, sug: false, elab, ...selloEdicion(),
                  por: (auth.currentUser && auth.currentUser.email) || "" };
   setDoc(doc(db, "prepFichas", idSeguro(PREP.fichaClave)), data).catch(() => alert("No se pudo guardar la ficha."));
   closeOverlay("prepFichaOverlay");
@@ -5451,7 +5686,7 @@ function closeOverlay(id){
   if(id==="impOverlay"){ IMP.editId = null; }
   if(id==="cpOverlay" && CP && !$("cpLogin").classList.contains("hidden")) CP.after = null;
 }
-function closeAllOverlays(){ ["prepTareaOverlay","prepFichaOverlay","evFormOverlay","evOverlay","pfOverlay","lfOverlay","listaOverlay","cpOverlay","cpProvOverlay","pedOverlay","histOverlay","ftOverlay","shareOverlay","addOverlay","viewOverlay","impOverlay"].forEach(closeOverlay); }
+function closeAllOverlays(){ ["papeleraOverlay","prepTareaOverlay","prepFichaOverlay","evFormOverlay","evOverlay","pfOverlay","lfOverlay","listaOverlay","cpOverlay","cpProvOverlay","pedOverlay","histOverlay","ftOverlay","shareOverlay","addOverlay","viewOverlay","impOverlay"].forEach(closeOverlay); }
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click", e=>closeOverlay(e.target.closest(".overlay").id)));
 // Cerrar pinchando fuera solo si el clic EMPIEZA y TERMINA fuera del recuadro
 // (al seleccionar texto y soltar el ratón fuera no se cierra). Los formularios no se cierran pinchando fuera.
@@ -5540,6 +5775,13 @@ $("cpProvApply").addEventListener("click", cpProvAplicar);
 $("cpProvAll").addEventListener("click", ()=>{ $("cpProvList").querySelectorAll("input:not(:disabled)").forEach(c=>c.checked=true); cpProvContar(); });
 $("cpProvNone").addEventListener("click", ()=>{ $("cpProvList").querySelectorAll("input").forEach(c=>c.checked=false); cpProvContar(); });
 $("backupBtn").addEventListener("click", exportarCopia);
+$("papeleraBtn").addEventListener("click", abrirPapelera);
+$("papeleraLimpiar").addEventListener("click", limpiarPapelera);
+$("restoreBtn").addEventListener("click", () => $("restoreFile").click());
+$("restoreFile").addEventListener("change", e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if(f) restaurarCopia(f);
+});
 ["pedCentro","pedEntrega","pedExtra"].forEach(id => $(id).addEventListener("input", componerPedido));
 $("pedCentro").addEventListener("change", componerPedido);
 $("pedWa").addEventListener("click", () => enviarPedido("wa"));

@@ -56,8 +56,13 @@ export default {
     try {
       if (ruta === "/estado" || ruta === "/") return json({ ok: true, ia: !!env.ANTHROPIC_API_KEY });
       if (req.method !== "POST") return json({ error: "Método no permitido" }, 405);
-      await comprobarUsuario(req);
       const body = await req.json().catch(() => ({}));
+      const rol = await comprobarUsuario(req);
+      // Fase 1: una cuenta de solo lectura no gasta IA. Sin campo rol = editor (compatibilidad).
+      // /extraer sin IA (ia:"nunca") sigue permitido: solo lee la página.
+      const usaIa = ruta !== "/extraer" || body.ia !== "nunca";
+      if (rol === "lectura" && usaIa)
+        return json({ error: "Tu cuenta es de solo lectura y no puede usar el lector con IA." }, 403);
       if (ruta === "/extraer") return json(await extraer(body, env));
       if (ruta === "/texto") return json(await desdeTexto(body, env));
       if (ruta === "/tabla") return json(await tablaDesdeFoto(body, env));
@@ -84,13 +89,13 @@ function cabecerasCors(origin) {
 }
 
 /* ==================== ACCESO ==================== */
-const CACHE_ACCESO = new Map();   // token → caduca (ms)
+const CACHE_ACCESO = new Map();   // token → { caduca (ms), rol }
 const testigoDe = req => (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
 async function comprobarUsuario(req) {
   const token = testigoDe(req);
   if (!token) throw new Aviso("Falta la sesión. Vuelve a entrar en la Biblioteca.", 401);
   const hit = CACHE_ACCESO.get(token);
-  if (hit && hit > Date.now()) return;
+  if (hit && hit.caduca > Date.now()) return hit.rol;
 
   let p;
   try { p = JSON.parse(atobUrl(token.split(".")[1])); } catch { throw new Aviso("Sesión no válida.", 401); }
@@ -102,9 +107,16 @@ async function comprobarUsuario(req) {
     `https://firestore.googleapis.com/v1/projects/${PROYECTO}/databases/(default)/documents/permitidos/${encodeURIComponent(p.sub)}`,
     { headers: { Authorization: `Bearer ${token}` } });
   if (r.status === 200) {
+    // El documento permitidos puede llevar rol (admin|editor|lectura); sin rol = editor.
+    let rol = "editor";
+    try {
+      const doc = await r.json();
+      const v = doc && doc.fields && doc.fields.rol && doc.fields.rol.stringValue;
+      if (["admin", "editor", "lectura"].includes(v)) rol = v;
+    } catch { /* si no se puede leer el rol, se sigue como editor */ }
     if (CACHE_ACCESO.size > 200) CACHE_ACCESO.clear();
-    CACHE_ACCESO.set(token, Math.min(p.exp * 1000, Date.now() + 10 * 60 * 1000));
-    return;
+    CACHE_ACCESO.set(token, { caduca: Math.min(p.exp * 1000, Date.now() + 10 * 60 * 1000), rol });
+    return rol;
   }
   if (r.status === 401) throw new Aviso("La sesión ha caducado. Vuelve a entrar.", 401);
   throw new Aviso("Esta cuenta no está autorizada.", 403);
