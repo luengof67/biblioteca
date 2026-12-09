@@ -11,6 +11,10 @@
 //   POST /tabla    { imagen, tipo }        → { documento:{ titulo, tablas:[{ titulo, columnas, rellenar, filas }] } }
 //                                            Lee las tablas de una foto (lista de productos, tarifa, hoja de
 //                                            pedido…) para montar un documento con casillas de precio (solo con IA)
+//   POST /albaran  { imagen, tipo, lineas:[{ producto, cantidad }] }
+//                                          → { lineas:[{ producto, cantidad, precio, indice }] }
+//                                            Lee el albarán de una entrega y casa cada línea con
+//                                            la pedida (indice, -1 si no estaba pedida). Solo con IA.
 //   POST /menu     { ruta, tipo }          → { titulo, platos:[{ nombre, apartado }] }
 //                                            Lee los platos del menú de un evento guardado en la Biblioteca
 //                                            (PDF o foto de Storage, ruta "archivos/…"), tal cual (solo con IA).
@@ -74,6 +78,7 @@ export default {
       if (ruta === "/texto") return json(await desdeTexto(body, env, usuario));
       if (ruta === "/tabla") return json(await tablaDesdeFoto(body, env, usuario));
       if (ruta === "/compra") return json(await compraDesdeFoto(body, env, usuario));
+      if (ruta === "/albaran") return json(await albaranDesdeFoto(body, env, usuario));
       if (ruta === "/menu") return json(await menuDesdeArchivo(body, env, usuario));
       return json({ error: "No encontrado" }, 404);
     } catch (e) {
@@ -820,4 +825,87 @@ ${conocidos.length ? `- Proveedores conocidos: ${conocidos.join(" | ")}. Si lo e
     .filter(l => l.producto);
   if (!lineas.length) throw new Aviso("No se ha leído ninguna línea escrita en la hoja.");
   return { centro: ["guadiana", "hotel2"].includes(o.centro) ? o.centro : "", lineas };
+}
+
+
+/* ==================== ALBARÁN DE ENTREGA → COMPROBACIÓN DE RECEPCIÓN ==================== */
+async function albaranDesdeFoto({ imagen, tipo, lineas } = {}, env, usuario) {
+  if (!env.ANTHROPIC_API_KEY) throw new Aviso("Para leer el albarán hace falta activar la IA del lector (secreto ANTHROPIC_API_KEY en Cloudflare). Puedes comprobar la recepción a mano.");
+  const datos = String(imagen || "").replace(/^data:[^,]*,/, "");
+  if (!datos) throw new Aviso("Falta la foto del albarán.");
+  if (datos.length > MAX_IMAGEN * 1.37) throw new Aviso("La foto es demasiado grande. Prueba con otra o recórtala.");
+  const media = TIPOS_IMAGEN.includes(tipo) ? tipo : "image/jpeg";
+  const c = s => recortar(limpiar(String(s ?? "")), 120);
+  const pedidas = (Array.isArray(lineas) ? lineas : []).slice(0, 200)
+    .map(l => ({ producto: c(l && l.producto), cantidad: c(l && l.cantidad) }));
+  const listaPedidas = pedidas.length
+    ? pedidas.map((l, i) => `${i}. ${l.cantidad ? l.cantidad + " · " : ""}${l.producto}`).join("\n")
+    : "(sin líneas pedidas de referencia)";
+  const instr = `La foto es un albarán de entrega de un proveedor a una cocina profesional.
+Pasa lo leído con la herramienta "guardar_albaran".
+Normas:
+- Una entrada por cada línea de mercancía del albarán, en el orden del papel. Ignora cabeceras, totales, impuestos y datos de la empresa.
+- "cantidad": tal cual venga, con su unidad ("10 kg", "2 cajas", "70 ud"). Si no se lee, déjala vacía; no inventes cantidades.
+- "precio": el precio unitario de la línea si viene en el albarán, tal cual ("11,20 €/kg" o "54,50 €"). Si no viene, vacío.
+- "indice": la línea pedida a la que corresponde, según esta lista numerada del pedido que se envió:
+${listaPedidas}
+  Casa por producto aunque el nombre venga abreviado o con otro formato. Si una línea del albarán no estaba pedida, pon "indice": -1. No repitas el mismo indice en dos líneas salvo que el albarán parta la entrega en dos.
+- Si la foto no es un albarán ni una lista de mercancía entregada, llama a la herramienta con "sin_albaran": true y "lineas" vacía.`;
+  const herramienta = {
+    name: "guardar_albaran",
+    description: "Guarda las líneas leídas del albarán de entrega.",
+    input_schema: {
+      type: "object",
+      properties: {
+        sin_albaran: { type: "boolean", description: "true si la foto no es un albarán" },
+        lineas: { type: "array", items: { type: "object", properties: {
+          producto: { type: "string" }, cantidad: { type: "string" },
+          precio: { type: "string" }, indice: { type: "integer" } }, required: ["producto"] } },
+      },
+      required: ["lineas"],
+    },
+  };
+  const pedir = async () => {
+    let res;
+    try {
+      await registrarUsoIa(env, usuario);
+      res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: JSON.stringify({
+          model: env.MODELO_VISION || env.MODELO || "claude-haiku-5-5",
+          max_tokens: 8000,
+          system: "Transcribes albaranes de entrega de proveedores de cocinas profesionales.",
+          tools: [herramienta],
+          tool_choice: { type: "tool", name: "guardar_albaran" },
+          messages: [{ role: "user", content: [
+            { type: "image", source: { type: "base64", media_type: media, data: datos } },
+            { type: "text", text: instr },
+          ] }],
+        }),
+        signal: AbortSignal.timeout(90000),
+      });
+    } catch (e) { if (e instanceof Aviso) throw e; throw new Aviso("La IA no ha respondido a tiempo. Prueba otra vez.", 504); }
+    if (res.status === 401) throw new Aviso("La clave de la IA no es válida. Revísala en Cloudflare.", 502);
+    if (res.status === 429 || res.status === 529) throw new Aviso("La IA está saturada. Prueba en un minuto.", 503);
+    if (!res.ok) throw new Aviso(`La IA ha devuelto un error (${res.status}).`, 502);
+    const data = await res.json();
+    const uso = (data.content || []).find(x => x.type === "tool_use" && x.input && typeof x.input === "object");
+    if (uso) return uso.input;
+    const txt = (data.content || []).map(x => x.text || "").join("");
+    try { return JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1)); } catch { return null; }
+  };
+  let o = await pedir();
+  if (!o || !Array.isArray(o.lineas)) o = await pedir();               // un reintento antes de rendirse
+  if (!o || !Array.isArray(o.lineas)) throw new Aviso("La IA no ha devuelto bien el albarán. Vuelve a intentarlo; si se repite, prueba con la foto más recta o comprueba a mano.", 502);
+  if (o.sin_albaran && !o.lineas.length) throw new Aviso("En la foto no se ha encontrado ningún albarán.");
+  const leidas = o.lineas.slice(0, 200)
+    .map(l => {
+      const i = Number.isInteger(l && l.indice) ? l.indice : -1;
+      return { producto: c(l && l.producto), cantidad: c(l && l.cantidad),
+               precio: c(l && l.precio), indice: i >= 0 && i < pedidas.length ? i : -1 };
+    })
+    .filter(l => l.producto);
+  if (!leidas.length) throw new Aviso("No se ha leído ninguna línea en el albarán. Comprueba la recepción a mano.");
+  return { lineas: leidas };
 }

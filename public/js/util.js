@@ -114,3 +114,102 @@ export function partirCantidad(linea, f=1){
   return [q, linea.slice(m[0].length)];
 }
 
+
+/* ---- Comprobación de recepción de pedidos ----
+   Compara lo pedido (líneas del pedido enviado) con lo recibido/albarán.
+   Estados de línea: "ok" | "falta" | "sobra" | "no-llego".
+   Estado del pedido: "completo" | "incidencias" (sin recepcion = sin comprobar). */
+const UNIDADES_CANT = {
+  kg:"kg", kilo:"kg", kilos:"kg", g:"g", gr:"g", gramos:"g",
+  l:"l", litro:"l", litros:"l", ml:"ml", cl:"cl",
+  ud:"ud", uds:"ud", unidad:"ud", unidades:"ud",
+  caja:"caja", cajas:"caja", bandeja:"bandeja", bandejas:"bandeja",
+  bolsa:"bolsa", bolsas:"bolsa", paquete:"paquete", paquetes:"paquete",
+  pieza:"pieza", piezas:"pieza", docena:"docena", docenas:"docena",
+};
+/* Cantidad interpretable al principio del texto: { n, unidad } o null.
+   "10 kg" -> {n:10,unidad:"kg"} · "2 cajas" -> {n:2,unidad:"caja"} · "1/2 caja" -> 0.5
+   Rangos ("2-3 kg") y textos sin número devuelven null: comparación manual. */
+export function cantidadNum(txt){
+  const t = String(txt ?? "").trim();
+  if(!t) return null;
+  const m = t.match(RE_CANT);
+  if(!m || m[3]) return null;                    // sin número o rango: no comparable
+  const n = numero(m[1]);
+  if(!isFinite(n)) return null;
+  const resto = t.slice(m[0].length).trim().toLowerCase();
+  const palabra = (resto.match(/^[a-záéíóúñ]+/) || [""])[0];
+  return { n, unidad: UNIDADES_CANT[palabra] || "" };
+}
+/* Estado automático de una línea, o null si no se puede comparar
+   (cantidad no interpretable o unidades distintas: lo decide Jose a mano).
+   Recibida vacía = aún sin rellenar (null); recibida 0 = no llegó. */
+export function estadoLineaRecepcion(pedida, recibida){
+  if(String(recibida ?? "").trim() === "") return null;
+  const p = cantidadNum(pedida), r = cantidadNum(recibida);
+  if(!p || !r) return null;
+  if(p.unidad && r.unidad && p.unidad !== r.unidad) return null;
+  if(r.n === 0 && p.n > 0) return "no-llego";
+  const tol = Math.max(0.01, p.n * 0.005);       // redondeos de báscula: 0,5 %
+  if(Math.abs(r.n - p.n) <= tol) return "ok";
+  return r.n < p.n ? "falta" : "sobra";
+}
+/* Todos los importes escritos en un precio ("54,50 € · 10,90 €/kg" -> [54.5, 10.9]). */
+export function preciosDe(txt){
+  const out = [];
+  for(const m of String(txt ?? "").matchAll(/([\d.]+(?:,\d+)?|\d+(?:\.\d+)?)\s*€/g)){
+    const v = numES(m[1]); if(v != null && v > 0) out.push(v);
+  }
+  return out;
+}
+/* ¿El precio del albarán difiere de cualquiera de los del pedido?
+   Sin precio en el pedido o sin precio en el albarán: no hay aviso (false). */
+export function precioDifiere(precioPedido, precioAlbaran){
+  const alb = numES(String(precioAlbaran ?? "").replace(/€.*$/, ""));
+  if(alb == null || alb <= 0) return false;
+  const precios = preciosDe(precioPedido);
+  if(!precios.length) return false;
+  return !precios.some(v => Math.abs(v - alb) <= 0.005);
+}
+/* Líneas comprobables de un pedido guardado: las de productos y las extra
+   escritas a mano ("2 kg de cebolla" -> pedida "2 kg", producto "de cebolla"→"cebolla"). */
+export function lineasRecepcionDePedido(p){
+  const lineas = (p.lineas || []).map(l => ({
+    producto: [l.n, l.f ? `(${l.f})` : ""].filter(Boolean).join(" "),
+    pedida: l.q || "", precio: l.p || "",
+  }));
+  for(const x of (p.extra || [])){
+    let [q, resto] = partirCantidad(String(x).trim());
+    const uni = q && resto.match(/^\s*(kg|kilos?|g|gr|l|litros?|ml|cl|uds?|unidades?|cajas?|bandejas?|bolsas?|paquetes?|piezas?|docenas?)\b/i);
+    if(uni){ q = `${q} ${uni[1].toLowerCase()}`; resto = resto.slice(uni[0].length); }
+    const producto = (q ? resto.replace(/^\s*(de\s+)?/i, "") : String(x)).trim() || String(x);
+    lineas.push({ producto, pedida: q || "", precio: "" });
+  }
+  return lineas;
+}
+/* Resumen de una comprobación: estado global y conteos por incidencia. */
+export function resumenRecepcion(lineas){
+  const r = { estado: "completo", ok: 0, faltas: 0, sobras: 0, noLlego: 0, precios: 0, total: lineas.length };
+  for(const l of lineas){
+    if(l.estado === "ok") r.ok++;
+    else if(l.estado === "falta") r.faltas++;
+    else if(l.estado === "sobra") r.sobras++;
+    else if(l.estado === "no-llego") r.noLlego++;
+    if(l.precioDifiere) r.precios++;
+  }
+  if(r.faltas || r.sobras || r.noLlego || r.precios) r.estado = "incidencias";
+  return r;
+}
+/* Mensaje cortés de reclamación para WhatsApp/copiar. No envía nada. */
+export function mensajeReclamacion({ prov = "", contacto = "", centro = "", fecha = "", lineas = [] } = {}){
+  const saludo = contacto ? `Hola ${String(contacto).split(/\s+/)[0]},` : "Hola,";
+  const cab = `revisando el pedido${centro ? ` de ${centro}` : ""}${fecha ? ` con entrega ${fecha}` : ""} he visto estas diferencias:`;
+  const detalle = [];
+  for(const l of lineas){
+    if(l.estado === "no-llego") detalle.push(`- No ha llegado: ${l.producto} (pedido: ${l.pedida || "—"})`);
+    else if(l.estado === "falta") detalle.push(`- Falta: ${l.producto} — pedido ${l.pedida}, recibido ${l.recibida}`);
+    else if(l.estado === "sobra") detalle.push(`- Ha llegado de más: ${l.producto} — pedido ${l.pedida || "—"}, recibido ${l.recibida}`);
+    if(l.precioDifiere) detalle.push(`- Precio distinto: ${l.producto} — en el pedido ${l.precio}, en el albarán ${l.precioAlbaran}`);
+  }
+  return `${saludo} ${cab}\n\n${detalle.join("\n")}\n\n¿Me lo puedes revisar, por favor? Gracias.`;
+}

@@ -10,7 +10,9 @@ import { getStorage, ref as storageRef, uploadBytesResumable, getBlob, getDownlo
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
 import { escapeHtml, norm, waNumber, CAMPOS_FECHA, COLECCIONES_COPIA, validarCopia,
          numES, importeLinea, eur, euros, precioNum, variacion, varHtml, alertaPrecio, numTxt,
-         numero, fmtNum, partirCantidad, UMBRAL_ALERTA_PRECIO } from "./util.js";
+         numero, fmtNum, partirCantidad, UMBRAL_ALERTA_PRECIO,
+         cantidadNum, estadoLineaRecepcion, precioDifiere, lineasRecepcionDePedido,
+         resumenRecepcion, mensajeReclamacion } from "./util.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDLe7TRJQFFxfTAvHwhqwrhcgK6JQaHhvA",
@@ -2294,18 +2296,23 @@ function renderHist(){
     const abierto = HIST_ABIERTO === p.id;
     return `<button class="hrow" data-id="${p.id}">
         <div class="fe">${f.tit}<small>${c ? `pedido ${String(c.getDate()).padStart(2,"0")}/${String(c.getMonth()+1).padStart(2,"0")}` : ""}</small></div>
-        <div class="pv">${escapeHtml(p.prov)}<small>${escapeHtml(centroShort(p.centro))} · ${n} línea${n===1?"":"s"}${p.via==="wa"?" · WhatsApp":p.via==="mail"?" · correo":""}</small></div>
+        <div class="pv">${escapeHtml(p.prov)} ${recBadgeHtml(p)}<small>${escapeHtml(centroShort(p.centro))} · ${n} línea${n===1?"":"s"}${p.via==="wa"?" · WhatsApp":p.via==="mail"?" · correo":""}</small></div>
         <div class="im imp">${p.total ? eur(p.total) : "—"}${p.sinPrecio ? `<small style="display:block;font-weight:500;font-size:11px;color:var(--sumi-soft)">+${p.sinPrecio} sin precio</small>` : ""}</div>
       </button>
       ${abierto ? `<div class="hdet">
         ${(p.lineas||[]).map(l => `<div class="l"><span>${escapeHtml(l.q)} · ${escapeHtml(l.n)}${l.f ? ` <span style="color:var(--sumi-soft)">(${escapeHtml(l.f)})</span>` : ""}</span><span class="imp">${l.imp != null ? eur(l.imp) : "sin precio"}</span></div>`).join("")}
         ${(p.extra||[]).map(x => `<div class="l"><span>${escapeHtml(x)}</span><span class="imp">sin precio</span></div>`).join("")}
-        <div class="acc"><span>${p.entrega ? `Entrega: ${escapeHtml(p.entrega)}` : ""}${p.por ? ` · por ${escapeHtml(p.por)}` : ""}${p.eventoId ? ` · evento: ${escapeHtml(nombreEvento(p.eventoId) || "asignado")}` : ""}</span>
-        ${puedeEditar() ? `<span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><select data-evsel="${p.id}" aria-label="Evento al que va este pedido">${opcionesEvento(p.eventoId || "")}</select>
-        <button data-asignar="${p.id}">Asignar</button><button data-del="${p.id}">Eliminar</button></span>` : ""}</div>
+        <div class="acc"><span>${p.entrega ? `Entrega: ${escapeHtml(p.entrega)}` : ""}${p.por ? ` · por ${escapeHtml(p.por)}` : ""}${p.eventoId ? ` · evento: ${escapeHtml(nombreEvento(p.eventoId) || "asignado")}` : ""}${p.recepcion ? ` · recepción ${p.recepcion.estado === "completo" ? "completa" : "con incidencias"}${p.recepcion.por ? ` por ${escapeHtml(p.recepcion.por)}` : ""}` : ""}</span>
+        <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <button class="rec-btn" data-rec="${p.id}">${p.recepcion ? "Revisar recepción" : "Comprobar recepción"}</button>
+        ${puedeEditar() ? `<select data-evsel="${p.id}" aria-label="Evento al que va este pedido">${opcionesEvento(p.eventoId || "")}</select>
+        <button data-asignar="${p.id}">Asignar</button><button data-del="${p.id}">Eliminar</button>` : ""}</span></div>
       </div>` : ""}`;
   }).join("");
   $("histList").querySelectorAll(".hrow").forEach(b => b.addEventListener("click", () => { HIST_ABIERTO = HIST_ABIERTO === b.dataset.id ? null : b.dataset.id; renderHist(); }));
+  $("histList").querySelectorAll("[data-rec]").forEach(b => b.addEventListener("click", e => {
+    e.stopPropagation(); abrirRecepcion(b.dataset.rec);
+  }));
   $("histList").querySelectorAll("[data-asignar]").forEach(b => b.addEventListener("click", async e => {
     e.stopPropagation();
     const sel = $("histList").querySelector(`[data-evsel="${b.dataset.asignar}"]`);
@@ -2347,7 +2354,9 @@ function renderHistDias(lista){
         <span class="tot imp">${tot ? eur(tot) : ""}</span>
         <button data-print-dia="${iso}">Imprimir</button></div>
       ${ps.map(p => `<div class="dia-p">
-        <div class="dia-pn">${escapeHtml(p.prov)} <small>${escapeHtml(centroShort(p.centro))}</small><span class="imp">${p.total ? eur(p.total) : ""}</span></div>
+        <div class="dia-pn">${escapeHtml(p.prov)} <small>${escapeHtml(centroShort(p.centro))}</small> ${recBadgeHtml(p)}
+          <button class="rec-btn" data-rec="${p.id}">${p.recepcion ? "Revisar recepción" : "Comprobar recepción"}</button>
+          <span class="imp">${p.total ? eur(p.total) : ""}</span></div>
         ${(p.lineas||[]).map(l => `<div class="dia-l"><span><span class="q">${escapeHtml(l.q)}</span>${escapeHtml(l.n)}${l.f ? ` <span style="color:var(--sumi-soft)">(${escapeHtml(l.f)})</span>` : ""}</span><span class="imp">${l.imp != null ? eur(l.imp) : ""}</span></div>`).join("")}
         ${(p.extra||[]).map(x => `<div class="dia-l"><span>${escapeHtml(x)}</span><span></span></div>`).join("")}
       </div>`).join("")}
@@ -2356,6 +2365,7 @@ function renderHistDias(lista){
   $("histList").style.border = "0"; $("histList").style.background = "none";
   $("histList").querySelectorAll("[data-print-dia]").forEach(b => b.addEventListener("click", () =>
     imprimirDia(b.dataset.printDia, lista.filter(p => (p.entregaISO||"") === b.dataset.printDia))));
+  $("histList").querySelectorAll("[data-rec]").forEach(b => b.addEventListener("click", () => abrirRecepcion(b.dataset.rec)));
 }
 /* Hoja para la recepción de mercancía: lo que llega ese día, por proveedor, con casilla de recibido. */
 function imprimirDia(iso, ps){
@@ -2390,6 +2400,172 @@ function pedidosFichaHtml(d){
         <div class="pv">${n} línea${n===1?"":"s"}<small>${escapeHtml(centroShort(p.centro))}</small></div>
         <div class="im imp">${p.total ? eur(p.total) : "—"}</div></div>`; }).join("")}</div>
     <button class="linkbtn" data-act="historial" style="margin-top:8px">Ver todos sus pedidos →</button></div>`;
+}
+
+/* ==================== COMPROBACIÓN DE RECEPCIÓN ====================
+   Compara el pedido enviado con lo que llega: a mano o con foto del albarán
+   (Worker /albaran). Se guarda en pedidos/{id}.recepcion; nunca se guarda
+   nada leído por IA sin que Jose lo revise y pulse «Guardar recepción». */
+const REC_EST_TXT = { ok:"OK", falta:"Falta", sobra:"Sobra", "no-llego":"No llegó" };
+function recBadgeHtml(p){
+  if(!p.recepcion) return `<span class="rec-badge sin">Sin comprobar</span>`;
+  return p.recepcion.estado === "completo"
+    ? `<span class="rec-badge completo">Recibido completo</span>`
+    : `<span class="rec-badge incidencias">Con incidencias</span>`;
+}
+let REC = null;   // { p, lineas:[{producto,pedida,precio,recibida,manual,precioAlbaran,leida}] }
+function abrirRecepcion(id){
+  const p = PEDIDOS.find(x => x.id === id); if(!p) return;
+  const previas = (p.recepcion && p.recepcion.lineas) || null;
+  const base = lineasRecepcionDePedido(p);
+  // Si ya se comprobó, se reabre tal cual quedó (para corregir); el precio del
+  // pedido se recupera de las líneas actuales por posición cuando se puede.
+  const lineas = previas
+    ? previas.map((l, i) => ({ producto:l.producto || "", pedida:l.pedida || "",
+        precio:(base[i] && base[i].producto === l.producto) ? base[i].precio : (l.precio || ""),
+        recibida:l.recibida || "", manual:l.estado || "ok", precioAlbaran:l.precioAlbaran || "", leida:false }))
+    : base.map(l => ({ ...l, recibida: cantidadNum(l.pedida) ? l.pedida : "",
+        manual:"ok", precioAlbaran:"", leida:false }));
+  REC = { p, lineas };
+  $("recTitle").textContent = `Recepción · ${p.prov}`;
+  $("recInfo").innerHTML = `${escapeHtml(centroName(p.centro))}${p.entrega ? ` · entrega ${escapeHtml(p.entrega)}` : ""}` +
+    (p.recepcion ? ` · comprobada${p.recepcion.por ? ` por ${escapeHtml(p.recepcion.por)}` : ""}: puedes corregirla y volver a guardar.` : "") +
+    (puedeEditar() ? "" : " · Tu cuenta es de solo lectura: puedes verla, no guardarla.");
+  $("recNotas").value = (p.recepcion && p.recepcion.notas) || "";
+  $("recNotas").disabled = !puedeEditar();
+  $("recGuardar").classList.toggle("hidden", !puedeEditar());
+  $("recFotoFile").disabled = !puedeEditar();
+  recEstado("", "");
+  pintarRecepcion();
+  show("recOverlay");
+}
+function recEstado(tipo, msg){
+  const el = $("recEstado");
+  el.className = "istatus" + (msg ? ` show ${tipo}` : "");
+  el.textContent = msg || "";
+}
+/* Estado efectivo de una línea: automático si se puede comparar; si no, el manual. */
+function recEstadoLinea(l){
+  return estadoLineaRecepcion(l.pedida, l.recibida) || l.manual || "ok";
+}
+function recLineasFinales(){
+  return REC.lineas.map(l => ({ producto:l.producto, pedida:l.pedida, precio:l.precio,
+    recibida:l.recibida.trim(), estado:recEstadoLinea(l),
+    precioAlbaran:l.precioAlbaran.trim(),
+    precioDifiere: precioDifiere(l.precio, l.precioAlbaran) }));
+}
+function pintarRecepcion(){
+  const editable = puedeEditar();
+  $("recList").innerHTML = REC.lineas.map((l, i) => {
+    const auto = estadoLineaRecepcion(l.pedida, l.recibida);
+    const est = recEstadoLinea(l);
+    const dif = precioDifiere(l.precio, l.precioAlbaran);
+    return `<div class="rec-row${l.leida ? " leida" : ""}" data-i="${i}">
+      <div><div>${escapeHtml(l.producto)}</div>
+        <div class="sub">Pedido: ${escapeHtml(l.pedida || "—")}${l.precio ? ` · ${escapeHtml(l.precio)}` : ""}${l.leida ? " · leído del albarán, revísalo" : ""}</div></div>
+      <input data-recibida="${i}" value="${escapeHtml(l.recibida)}" placeholder="Recibido"
+        aria-label="Cantidad recibida de ${escapeHtml(l.producto)}" ${editable ? "" : "disabled"}>
+      ${auto
+        ? `<span class="rec-est ${est}" data-est="${i}">${REC_EST_TXT[est]}</span>`
+        : `<select data-manual="${i}" aria-label="Estado de ${escapeHtml(l.producto)}" ${editable ? "" : "disabled"}>
+             ${Object.entries(REC_EST_TXT).map(([v, t]) => `<option value="${v}" ${l.manual === v ? "selected" : ""}>${t}</option>`).join("")}
+           </select>`}
+      <span class="rec-precio"><input data-precio="${i}" value="${escapeHtml(l.precioAlbaran)}" placeholder="Precio albarán"
+        aria-label="Precio en el albarán de ${escapeHtml(l.producto)}" ${editable ? "" : "disabled"}>
+        ${dif ? `<span class="rec-precio-aviso">≠ precio del pedido</span>` : ""}</span>
+    </div>`;
+  }).join("") || `<div class="cp-msg">Este pedido no tiene líneas.</div>`;
+  const alCambiar = () => { pintarRecepcion(); };
+  $("recList").querySelectorAll("[data-recibida]").forEach(inp => inp.addEventListener("change", () => {
+    REC.lineas[+inp.dataset.recibida].recibida = inp.value; alCambiar();
+  }));
+  $("recList").querySelectorAll("[data-manual]").forEach(sel => sel.addEventListener("change", () => {
+    REC.lineas[+sel.dataset.manual].manual = sel.value; alCambiar();
+  }));
+  $("recList").querySelectorAll("[data-precio]").forEach(inp => inp.addEventListener("change", () => {
+    REC.lineas[+inp.dataset.precio].precioAlbaran = inp.value; alCambiar();
+  }));
+  recResumen();
+}
+function recResumen(){
+  const lineas = recLineasFinales();
+  const r = resumenRecepcion(lineas);
+  const partes = [
+    r.ok ? `${r.ok} OK` : "",
+    r.faltas ? `${r.faltas} falta(s)` : "",
+    r.noLlego ? `${r.noLlego} no llegó` : "",
+    r.sobras ? `${r.sobras} sobra(s)` : "",
+    r.precios ? `${r.precios} precio(s) distinto(s)` : "",
+  ].filter(Boolean).join(" · ");
+  const el = $("recResumen");
+  el.className = "istatus show " + (r.estado === "completo" ? "info" : "warn");
+  el.textContent = r.estado === "completo"
+    ? `Recibido completo: ${partes || "sin líneas"}.`
+    : `Con incidencias: ${partes}.`;
+  const hayReclamo = r.faltas || r.noLlego || r.precios;
+  $("recCopiar").classList.toggle("hidden", !hayReclamo);
+  const prov = DOCS.find(d => d.id === REC.p.provId);
+  $("recWa").classList.toggle("hidden", !(hayReclamo && prov && waNumber(prov.phone)));
+  return r;
+}
+function recMensaje(){
+  const prov = DOCS.find(d => d.id === REC.p.provId);
+  return mensajeReclamacion({ prov:REC.p.prov, contacto:prov ? prov.contact : "",
+    centro:centroName(REC.p.centro), fecha:REC.p.entrega || "", lineas:recLineasFinales() });
+}
+async function guardarRecepcion(){
+  if(!REC || !puedeEditar()) return;
+  const lineas = recLineasFinales();
+  const r = resumenRecepcion(lineas);
+  const recepcion = {
+    fecha: new Date().toISOString(), por: miEmail(), estado: r.estado,
+    lineas: lineas.map(l => ({ producto:l.producto, pedida:l.pedida, recibida:l.recibida,
+      estado:l.estado, ...(l.precio ? { precio:l.precio } : {}),
+      ...(l.precioAlbaran ? { precioAlbaran:l.precioAlbaran } : {}) })),
+    notas: $("recNotas").value.trim(),
+  };
+  const btn = $("recGuardar"); btn.disabled = true;
+  try{
+    await updateDoc(doc(db, "pedidos", REC.p.id), { recepcion, ...selloEdicion() });
+    REC.p.recepcion = recepcion;   // la suscripción lo refrescará igual
+    toast(r.estado === "completo" ? "Recepción guardada: completo" : "Recepción guardada con incidencias");
+    recResumen(); renderHist(); renderHoy();
+  }catch(e){ alert("No se pudo guardar la recepción. Revisa la conexión e inténtalo otra vez."); }
+  btn.disabled = false;
+}
+/* Foto del albarán: la IA rellena cantidades y precios; Jose revisa y guarda. */
+async function albaranDesdeFoto(file){
+  if(!REC || !file || !puedeEditar()) return;
+  recEstado("info", "Leyendo el albarán…");
+  try{
+    const r = await llamarLector("/albaran", {
+      imagen: await reducirFoto(file), tipo: "image/jpeg",
+      lineas: REC.lineas.map(l => ({ producto:l.producto, cantidad:l.pedida })),
+    });
+    let casadas = 0; const extras = [];
+    for(const l of (r.lineas || [])){
+      let i = (Number.isInteger(l.indice) && REC.lineas[l.indice]) ? l.indice : -1;
+      if(i < 0){   // casar por nombre si el lector no supo el índice
+        const n = norm(l.producto);
+        i = REC.lineas.findIndex(x => { const m = norm(x.producto); return m && (m.includes(n) || n.includes(m)); });
+      }
+      if(i >= 0){
+        if(l.cantidad) REC.lineas[i].recibida = l.cantidad;
+        if(l.precio) REC.lineas[i].precioAlbaran = l.precio;
+        REC.lineas[i].leida = true; casadas++;
+      }else extras.push(l);
+    }
+    for(const l of extras)   // llegó algo que no estaba pedido: línea nueva, sobra
+      REC.lineas.push({ producto:l.producto, pedida:"", precio:"", recibida:l.cantidad || "",
+        manual:"sobra", precioAlbaran:l.precio || "", leida:true });
+    pintarRecepcion();
+    recEstado("warn", `Albarán leído: ${casadas} línea(s) casadas con el pedido` +
+      (extras.length ? ` y ${extras.length} no pedida(s), añadidas al final como sobra` : "") +
+      ". Revisa cantidades y precios antes de guardar: no se ha guardado nada todavía.");
+  }catch(e){
+    recEstado("err", (e instanceof AvisoUsuario ? e.message : "No se pudo leer el albarán.") +
+      " Puedes comprobar la recepción a mano.");
+  }
 }
 
 /* ==================== INFORME DE GASTO (Fase 3) ====================
@@ -2521,7 +2697,12 @@ function renderHoy(){
   const listaPend = LISTA.filter(it => !it.hecho && centroOkPanel(it.c));
   const listaPorCentro = CENTROS.map(c => ({ c, n: LISTA.filter(it => !it.hecho && (it.c === c.id || it.c === AMBOS)).length })).filter(x => x.n);
   const alertas = alertasPrecio();
+  // Recepciones: entregas de hoy/ayer sin comprobar e incidencias sin resolver.
+  const ayer = isoMasDias(-1);
+  const recSin = PEDIDOS.filter(p => !p.recepcion && (p.entregaISO === hoy || p.entregaISO === ayer) && centroOkPanel(p.centro));
+  const recInc = PEDIDOS.filter(p => p.recepcion && p.recepcion.estado === "incidencias" && centroOkPanel(p.centro));
   const avisos = atrasadas.length + proximas.length + prep.length + pedir.length + alertas.length +
+    recSin.length + recInc.length +
     evs.filter(e => e.fecha === hoy).length + (listaPend.length ? 1 : 0);
   const bdg = $("hoyBdg");
   if(bdg){ bdg.textContent = avisos; bdg.classList.toggle("hidden", !avisos); }
@@ -2552,6 +2733,10 @@ function renderHoy(){
         `${a.p.alerta.antes} → ${a.p.alerta.ahora} (${a.p.alerta.pct > 0 ? "+" : ""}${a.p.alerta.pct} %)`, "alerta"),
       ...(puedeEditar() ? [chip(`data-descartar-alerta="${a.d.id}:${a.i}"`, "Descartar", "")] : []),
     ])) +
+    fila("Recepciones por comprobar", recSin.map(p => chip(`data-rec="${p.id}"`,
+      `${p.entregaISO === hoy ? "Hoy" : "Ayer"} · ${p.prov}`, centroShort(p.centro)))) +
+    fila("Pedidos con incidencias", recInc.map(p => chip(`data-rec="${p.id}"`,
+      p.prov, `${fechaPedido(p).tit} · ${centroShort(p.centro)}`, "alerta"))) +
     fila("Lista de la compra", listaPend.length
       ? [chip(`data-lista="1"`, `${listaPend.length} cosa(s) por comprar`, listaPorCentro.map(x => `${x.c.short}: ${x.n}`).join(" · "))] : []);
   el.innerHTML =
@@ -2564,6 +2749,7 @@ function renderHoy(){
   }));
   el.querySelectorAll("[data-prep]").forEach(b => b.addEventListener("click", () => { EV.vista = "prep"; abrirEventos(); }));
   el.querySelectorAll("[data-lista]").forEach(b => b.addEventListener("click", abrirLista));
+  el.querySelectorAll("[data-rec]").forEach(b => b.addEventListener("click", () => abrirRecepcion(b.dataset.rec)));
   el.querySelectorAll("[data-descartar-alerta]").forEach(b => b.addEventListener("click", async () => {
     const [id, idx] = b.dataset.descartarAlerta.split(":");
     const d = DOCS.find(x => x.id === id); if(!d) return;
@@ -2586,6 +2772,8 @@ function renderHoy(){
     proximas.length ? `${proximas.length} preparación(es) hoy/mañana` : "",
     pedir.length ? `pedir hoy a ${pedir.map(d => d.title).join(", ")}` : "",
     prep.length ? `${prep.length} pedido(s) preparado(s) sin enviar` : "",
+    recSin.length ? `${recSin.length} recepción(es) por comprobar` : "",
+    recInc.length ? `${recInc.length} pedido(s) con incidencias` : "",
     listaPend.length ? `${listaPend.length} cosa(s) en la lista de la compra` : "",
   ].filter(Boolean).join(" · ");
   if(resumen) avisoNotificacion(resumen);
@@ -4413,11 +4601,11 @@ function closeOverlay(id){
   if(id==="impOverlay"){ IMP.editId = null; }
   if(id==="cpOverlay" && CP && !$("cpLogin").classList.contains("hidden")) CP.after = null;
 }
-function closeAllOverlays(){ ["papeleraOverlay","prepTareaOverlay","prepFichaOverlay","evFormOverlay","evOverlay","pfOverlay","lfOverlay","listaOverlay","cpOverlay","cpProvOverlay","pedOverlay","histOverlay","ftOverlay","shareOverlay","addOverlay","viewOverlay","impOverlay"].forEach(closeOverlay); }
+function closeAllOverlays(){ ["papeleraOverlay","prepTareaOverlay","prepFichaOverlay","evFormOverlay","evOverlay","pfOverlay","lfOverlay","listaOverlay","cpOverlay","cpProvOverlay","pedOverlay","histOverlay","recOverlay","gastoOverlay","ftOverlay","shareOverlay","addOverlay","viewOverlay","impOverlay"].forEach(closeOverlay); }
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click", e=>closeOverlay(e.target.closest(".overlay").id)));
 // Cerrar pinchando fuera solo si el clic EMPIEZA y TERMINA fuera del recuadro
 // (al seleccionar texto y soltar el ratón fuera no se cierra). Los formularios no se cierran pinchando fuera.
-const SIN_CIERRE_FUERA = ["addOverlay","impOverlay","evFormOverlay","prepFichaOverlay"];
+const SIN_CIERRE_FUERA = ["addOverlay","impOverlay","evFormOverlay","prepFichaOverlay","recOverlay"];
 document.querySelectorAll(".overlay").forEach(o=>{
   let desdeFondo = false;
   o.addEventListener("mousedown", e=>{ desdeFondo = e.target===o; });
@@ -4494,6 +4682,17 @@ $("ftWord").addEventListener("click", ftWord);
 $("ftPdf").addEventListener("click", ftPdf);
 $("ftSave").addEventListener("click", ftGuardar);
 $("ftDocTitle").addEventListener("input", e => { if(FT && FT.doc) FT.doc.titulo = e.target.value; });
+$("recGuardar").addEventListener("click", guardarRecepcion);
+$("recFotoFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; albaranDesdeFoto(f); });
+$("recCopiar").addEventListener("click", () => {
+  navigator.clipboard.writeText(recMensaje()).then(() => toast("Reclamación copiada"))
+    .catch(() => toast("No se pudo copiar la reclamación"));
+});
+$("recWa").addEventListener("click", () => {
+  const prov = REC && DOCS.find(d => d.id === REC.p.provId);
+  const n = prov && waNumber(prov.phone); if(!n) return;
+  window.open(`https://wa.me/${n}?text=${encodeURIComponent(recMensaje())}`, "_blank", "noopener");
+});
 $("histProv").addEventListener("change", () => { HIST_ABIERTO = null; renderHist(); });
 $("histVista").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
   HIST_VISTA = b.dataset.v; try{ localStorage.setItem("bib.histVista", HIST_VISTA); }catch(e){}

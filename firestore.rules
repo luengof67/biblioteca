@@ -98,12 +98,23 @@ service cloud.firestore {
       allow delete: if esAdmin();
     }
 
+    // Comprobación de recepción guardada en el pedido (mapa con límites;
+    // las reglas no pueden recorrer la lista de líneas una a una).
+    function recepcionValida(r) {
+      return r is map
+        && r.get('estado', '') in ['completo', 'incidencias']
+        && r.get('lineas', []) is list && r.get('lineas', []).size() <= 500
+        && (!('fecha' in r) || (r.fecha is string && r.fecha.size() <= 40))
+        && (!('por' in r) || (r.por is string && r.por.size() <= 200))
+        && (!('notas' in r) || (r.notas is string && r.notas.size() <= 1000));
+    }
     function pedidoValido(d) {
       return d.prov is string && d.prov.size() > 0 && d.prov.size() <= 200
         && d.lineas is list && d.lineas.size() <= 500
         && (!('extra' in d) || (d.extra is list && d.extra.size() <= 200))
         && (!('total' in d) || d.total is number)
         && (!('eventoId' in d) || (d.eventoId is string && d.eventoId.size() <= 200))
+        && (!('recepcion' in d) || recepcionValida(d.recepcion))
         && (!('centro' in d) || d.centro is string)
         && auditoriaValida(d);
     }
