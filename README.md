@@ -10,8 +10,8 @@ hojas de compra y menús desde foto o PDF.
 
 | Pieza | Dónde | Qué hace |
 |---|---|---|
-| Web / PWA | `public/index.html` | Toda la app en un solo archivo (JS module, Firebase 10.12.2 desde CDN). Instalable, con caché offline (`public/sw.js`). |
-| Datos | Firestore | Colecciones `documentos`, `eventos`, `pedidos`, `compra`, `prepFichas`, `prepTareas` y `permitidos` (cuentas autorizadas). Reglas en `firestore.rules`. |
+| Web / PWA | `public/` | `index.html` + `css/app.css` + `js/app.js` (JS module, Firebase 10.12.2 desde CDN) y `js/util.js` con las funciones puras. Instalable, con caché offline (`public/sw.js`). |
+| Datos | Firestore | Colecciones `documentos`, `eventos`, `pedidos`, `compra`, `prepFichas`, `prepTareas`, `permitidos` (cuentas autorizadas) e `iaUso` (contador diario de IA). Reglas en `firestore.rules`. |
 | Archivos | Firebase Storage | PDF e imágenes en `archivos/` (máx. 100 MB). Reglas en `storage.rules`. |
 | Lector IA | `worker/src/index.js` | Cloudflare Worker: extrae recetas, lee hojas de compra, tablas y menús con Anthropic. Solo atiende a cuentas de `permitidos`. |
 | Android | Capacitor | La misma web empaquetada (`capacitor.config.json`, APK por GitHub Actions). |
@@ -53,6 +53,37 @@ id, nunca borra nada, y acepta también el formato antiguo de solo fichas.
 **Contraseña:** en el login, «He olvidado mi contraseña» envía el correo de
 restablecimiento de Firebase.
 
+## Panel Hoy, avisos y límite de IA (Fase 2)
+
+Al entrar se ve el panel **Hoy** (botón «Hoy» con contador): eventos de hoy y
+mañana, preparaciones atrasadas y próximas, pedidos preparados sin enviar,
+proveedores a los que pedir hoy, alertas de precios y lista de la compra por
+centro. Notificación local opcional al abrir la app (una vez al día, solo si
+el usuario la activa); el push con la app cerrada requiere FCM y queda como
+paso posterior. El lector cuenta los usos de IA por usuario y día en
+`iaUso/{uid_fecha}` con límite `LIMITE_IA_DIA` (defecto 60, 0 = sin límite);
+al llegar al tope responde 429 y la app muestra «IA hoy: n / límite».
+Detalle en `docs/fase-2.md`.
+
+## Gasto, coste por comensal, alertas y búsqueda en PDF (Fase 3)
+
+**Informe de gasto** (solo admin/editor): pedidos enviados por periodo y
+centro, barras por proveedor/centro/mes y pedidos sin asignar aparte. Un
+pedido puede asignarse a un evento (`eventoId`, al pedir o desde el
+historial) y la tarjeta del evento muestra gasto y **€/pax**. Si un precio
+varía un 10 % o más al actualizarlo, queda marcado y sale en el panel Hoy.
+Al subir un PDF se extrae su texto (`textoBuscable`, máx. 50.000 caracteres)
+y el buscador encuentra palabras de dentro; en PDF antiguos, botón «Indexar
+texto». Detalle y limitaciones en `docs/fase-3.md`.
+
+## Mantenimiento (Fase 4)
+
+CSS y JS fuera de `index.html` (`public/css/app.css`, `public/js/app.js`),
+funciones puras en `public/js/util.js` con tests `node:test` en `tests/`
+(sin dependencias) y workflow `checks.yml` que en push/PR comprueba sintaxis,
+JSON, reglas y tests sin desplegar nada. En local: `npm run check` y
+`npm test`. Detalle en `docs/fase-4.md`.
+
 ## Despliegue
 
 Todo se despliega solo al hacer push a `main` (GitHub Actions):
@@ -65,7 +96,14 @@ Todo se despliega solo al hacer push a `main` (GitHub Actions):
 Para probar en local: sirve `public/` con cualquier servidor estático
 (p. ej. `npx serve public`) — ojo, apuntará al Firebase real salvo que cambies
 la configuración. Para reglas, usa el emulador de Firebase
-(`firebase emulators:start`) antes de desplegar cambios.
+(`firebase emulators:start`) antes de desplegar cambios. Antes de subir:
+`npm run check && npm test`.
+
+**Orden recomendado al desplegar las fases 2-4 de golpe:** primero asignar el
+rol `admin` a tu cuenta (Fase 1), después reglas de Firestore, Worker y app.
+Como todo va en el mismo push a `main`, los workflows corren en paralelo: el
+contador de IA está hecho para fallar en silencio (fail-open) si el Worker
+llega antes que las reglas, y la app antigua ignora los campos nuevos.
 
 ## Vuelta atrás
 

@@ -1,0 +1,28 @@
+name: Comprobaciones
+
+# Solo comprueba: no despliega nada. Los despliegues siguen en sus workflows.
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el codigo
+        uses: actions/checkout@v4
+
+      - name: Preparar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Sintaxis, JSON y reglas
+        run: npm run check
+
+      - name: Tests
+        run: npm test
