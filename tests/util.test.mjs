@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { escapeHtml, norm, waNumber, numES, importeLinea, eur, precioNum,
-         variacion, alertaPrecio, numero, fmtNum, partirCantidad, validarCopia } from "../public/js/util.js";
+         variacion, alertaPrecio, numero, fmtNum, partirCantidad, validarCopia, cantidadNum, estadoLineaRecepcion,
+         precioDifiere, lineasRecepcionDePedido, resumenRecepcion, mensajeReclamacion } from "../public/js/util.js";
 
 test("escapeHtml y norm", () => {
   assert.equal(escapeHtml('<a href="x">&'), "&lt;a href=&quot;x&quot;&gt;&amp;");
@@ -69,4 +70,64 @@ test("validarCopia acepta formato nuevo y antiguo, rechaza lo demás", () => {
   assert.throws(() => validarCopia({ app: "Otra", colecciones: {} }), /no parece una copia/);
   assert.throws(() => validarCopia({ app: "Biblioteca de cocina", colecciones: { inventada: [] } }), /desconocida/);
   assert.throws(() => validarCopia({ app: "Biblioteca de cocina", colecciones: { documentos: [{ titulo: "sin id" }] } }), /sin id válido/);
+});
+
+test("cantidadNum interpreta cantidades y unidades", () => {
+  assert.deepEqual(cantidadNum("10 kg"), { n: 10, unidad: "kg" });
+  assert.deepEqual(cantidadNum("2 cajas"), { n: 2, unidad: "caja" });
+  assert.deepEqual(cantidadNum("1/2 caja"), { n: 0.5, unidad: "caja" });
+  assert.deepEqual(cantidadNum("3"), { n: 3, unidad: "" });
+  assert.equal(cantidadNum("2-3 kg"), null);          // rango: manual
+  assert.equal(cantidadNum("lo de siempre"), null);
+  assert.equal(cantidadNum(""), null);
+});
+
+test("estadoLineaRecepcion: ok, falta, sobra, no llegó y manual", () => {
+  assert.equal(estadoLineaRecepcion("10 kg", "10 kg"), "ok");
+  assert.equal(estadoLineaRecepcion("10 kg", "9,98 kg"), "ok");       // redondeo báscula
+  assert.equal(estadoLineaRecepcion("10 kg", "8 kg"), "falta");
+  assert.equal(estadoLineaRecepcion("2 cajas", "3 cajas"), "sobra");
+  assert.equal(estadoLineaRecepcion("5 kg", "0"), "no-llego");
+  assert.equal(estadoLineaRecepcion("10 kg", ""), null);              // sin rellenar
+  assert.equal(estadoLineaRecepcion("10 kg", "2 cajas"), null);       // unidades distintas
+  assert.equal(estadoLineaRecepcion("lo de siempre", "1 caja"), null);
+});
+
+test("precioDifiere compara con cualquier precio del pedido", () => {
+  assert.equal(precioDifiere("54,50 € · 10,90 €/kg", "10,90"), false);
+  assert.equal(precioDifiere("54,50 € · 10,90 €/kg", "54,50 €"), false);
+  assert.equal(precioDifiere("54,50 € · 10,90 €/kg", "11,20"), true);
+  assert.equal(precioDifiere("", "11,20"), false);                    // sin precio previo
+  assert.equal(precioDifiere("10,00 €", ""), false);                  // sin precio albarán
+});
+
+test("lineasRecepcionDePedido incluye productos y extras", () => {
+  const ls = lineasRecepcionDePedido({
+    lineas: [{ n: "Dorada", f: "800/1000", q: "70", p: "12,00 €/kg" }],
+    extra: ["2 kg de cebolla", "hielo"],
+  });
+  assert.deepEqual(ls[0], { producto: "Dorada (800/1000)", pedida: "70", precio: "12,00 €/kg" });
+  assert.deepEqual(ls[1], { producto: "cebolla", pedida: "2 kg", precio: "" });
+  assert.deepEqual(ls[2], { producto: "hielo", pedida: "", precio: "" });
+});
+
+test("resumenRecepcion y mensajeReclamacion", () => {
+  const lineas = [
+    { producto: "Dorada", pedida: "70", recibida: "70", estado: "ok" },
+    { producto: "Cebolla", pedida: "2 kg", recibida: "1 kg", estado: "falta" },
+    { producto: "Hielo", pedida: "1 bolsa", recibida: "0", estado: "no-llego" },
+    { producto: "Leche", pedida: "6 l", recibida: "6 l", estado: "ok",
+      precio: "1,00 €/l", precioAlbaran: "1,20", precioDifiere: true },
+  ];
+  const r = resumenRecepcion(lineas);
+  assert.equal(r.estado, "incidencias");
+  assert.deepEqual([r.ok, r.faltas, r.noLlego, r.precios], [2, 1, 1, 1]);
+  assert.equal(resumenRecepcion([{ estado: "ok" }]).estado, "completo");
+  const msg = mensajeReclamacion({ contacto: "María López", centro: "Hotel Guadiana",
+    fecha: "jueves 10/12", lineas });
+  assert.match(msg, /^Hola María,/);
+  assert.match(msg, /Falta: Cebolla — pedido 2 kg, recibido 1 kg/);
+  assert.match(msg, /No ha llegado: Hielo/);
+  assert.match(msg, /Precio distinto: Leche/);
+  assert.doesNotMatch(msg, /Dorada/);
 });
