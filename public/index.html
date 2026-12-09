@@ -105,6 +105,14 @@
   .hoybar .hoy-pie{font-size:12px;color:var(--sumi-soft);display:flex;gap:12px;flex-wrap:wrap;align-items:center}
   .hoybar .hp.alerta{border-color:#d8a7a2;background:#fdf0ef}
   .hoybar .hp .x{margin-left:6px;opacity:.65;font-weight:800}
+  .gasto-sec{margin:16px 0 6px;font-size:12px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--sumi-soft)}
+  .gasto-row{display:grid;grid-template-columns:minmax(110px,1fr) 2fr auto;gap:10px;align-items:center;padding:5px 0;font-size:13.5px}
+  .gasto-bar{height:12px;background:var(--washi-2);border-radius:6px;overflow:hidden}
+  .gasto-bar i{display:block;height:100%;background:var(--prov);border-radius:6px}
+  .gasto-row .imp{font-weight:700;white-space:nowrap}
+  .ptable tr.alerta td{background:#fdf0ef}
+  .alerta-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:100px;background:#f6d9d6;color:#8c2f28;font-size:11px;font-weight:800}
+  .ev-gasto{margin-top:6px;font-size:12.5px;font-weight:700;color:var(--prov)}
   /* Pedido */
   .ped-row{display:grid;grid-template-columns:1fr 92px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dotted var(--line);font-size:14px}
   .ped-row .sub{font-size:12px;color:var(--sumi-soft)}
@@ -937,6 +945,7 @@
     <input type="file" id="restoreFile" accept="application/json,.json" class="hidden">
     <button class="linkbtn" id="ftBtn" style="margin-right:14px">▦ Foto → tabla rellenable</button>
     <button class="linkbtn hidden" id="histBtn">☰ Pedidos hechos</button>
+    <button class="linkbtn hidden" id="gastoBtn" style="margin-left:14px">€ Informe de gasto</button>
     <button class="linkbtn hidden" id="cpProvBtn" style="margin-left:14px">⇣ Importar proveedores de ComparaPrecios</button></span></div>
   <div class="grid" id="grid"></div>
 
@@ -1136,6 +1145,8 @@
         <div class="field"><label for="pedCentro">Para</label><select id="pedCentro"></select></div>
         <div class="field"><label for="pedEntrega">Entrega</label><input id="pedEntrega" type="text" placeholder="Ej. jueves 12/11"></div>
       </div>
+      <div class="field"><label for="pedEvento">Evento al que va este pedido <span>(opcional, para el coste por comensal)</span></label>
+        <select id="pedEvento"></select></div>
       <div class="field" id="pedProdField">
         <label>Cantidades <span>(deja en blanco lo que no pidas)</span></label>
         <div id="pedList"></div>
@@ -1416,6 +1427,29 @@
   </div>
 </div>
 
+<!-- Modal: informe de gasto (Fase 3) -->
+<div class="overlay" id="gastoOverlay">
+  <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="gastoTitle">
+    <div class="mhead">
+      <h2 id="gastoTitle">Informe de gasto</h2>
+      <span style="display:flex;gap:8px;align-items:center"><button type="button" class="ojo" data-ojo>Ocultar importes</button>
+      <button class="close" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button></span>
+    </div>
+    <div class="mbody">
+      <div class="hist-filtros">
+        <div class="field"><label for="gastoPeriodo">Periodo</label><select id="gastoPeriodo">
+          <option value="mes">Este mes</option><option value="mesAnterior">Mes anterior</option>
+          <option value="3">Últimos 3 meses</option><option value="6">Últimos 6 meses</option>
+          <option value="12">Últimos 12 meses</option><option value="todo">Todo el historial</option>
+        </select></div>
+        <div class="field"><label for="gastoCentro">Centro</label><select id="gastoCentro"></select></div>
+      </div>
+      <div id="gastoBox"></div>
+      <div class="hint" style="margin-top:10px">Importes estimados de los pedidos enviados (los preparados sin enviar no cuentan). Las líneas sin precio no suman: se cuentan aparte para no falsear el total.</div>
+    </div>
+  </div>
+</div>
+
 <!-- Modal: importar proveedores de ComparaPrecios -->
 <div class="overlay" id="cpProvOverlay">
   <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="cpProvTitle">
@@ -1605,6 +1639,7 @@ function aplicarPermisos(){
   ["openAdd", "openImport", "ftBtn"].forEach(id => $(id).classList.toggle("hidden", lectura));
   $("backupBtn").classList.toggle("hidden", lectura);
   $("papeleraBtn").classList.toggle("hidden", lectura);
+  $("gastoBtn").classList.toggle("hidden", lectura);
   $("restoreBtn").classList.toggle("hidden", !esAdmin());
   $("papeleraLimpiar").classList.toggle("hidden", !esAdmin());
   renderCentros();
@@ -1859,15 +1894,18 @@ async function saveDoc(){
     if(file){
       if(!navigator.onLine) throw new AvisoUsuario("Sin conexión no se pueden subir archivos. Guarda la ficha sin archivo o espera a tener red.");
       btn.textContent = "Preparando…";
+      const textoPdf = await textoBuscableDeArchivo(file);
       const f = await prepararArchivo(file);
       const path = `archivos/${Date.now()}_${f.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;
       await subir(path, f, pct => { btn.textContent = `Subiendo… ${pct}%`; });
       subido = path;
       Object.assign(data, { filePath:path, fileName:f.name, fileType:f.type, fileSize:f.size });
+      if(textoPdf) Object.assign(data, { textoBuscable: textoPdf, textoIndexadoEn: new Date().toISOString() });
+      else if(old && old.textoBuscable){ data.textoBuscable = deleteField(); data.textoIndexadoEn = deleteField(); }
       if(old && old.fileUrl) data.fileUrl = deleteField();
       if(old && old.link) data.link = deleteField();
     }else if(old && quitarArchivo){
-      for(const k of ["filePath","fileName","fileType","fileSize","fileUrl","link"]) if(k in old) data[k] = deleteField();
+      for(const k of ["filePath","fileName","fileType","fileSize","fileUrl","link","textoBuscable","textoIndexadoEn"]) if(k in old) data[k] = deleteField();
     }
 
     btn.textContent = "Guardando…";
@@ -1915,6 +1953,7 @@ async function saveMany(files){
     let subido = null;
     try{
       btn.textContent = `Preparando ${i+1}/${n}…`;
+      const textoPdf = await textoBuscableDeArchivo(file);
       const f = await prepararArchivo(file);
       const path = `archivos/${Date.now()}_${i}_${f.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;
       await subir(path, f, pct => { btn.textContent = `Subiendo ${i+1}/${n}… ${pct}%`; });
@@ -1923,6 +1962,7 @@ async function saveMany(files){
         ...comunes,
         title: tituloDeArchivo(file.name),
         filePath:path, fileName:f.name, fileType:f.type, fileSize:f.size,
+        ...(textoPdf ? { textoBuscable: textoPdf, textoIndexadoEn: new Date().toISOString() } : {}),
         ...selloCreacion(),
       };
       const write = addDoc(collection(db, COL), data);
@@ -2071,7 +2111,14 @@ function matchesQuery(d, q){
   const hay = [d.title, d.desc, d.contact, d.phone, d.email, d.fileName, catById(d.cat).name, subName(d.sub), ...(d.tags||[]),
                ...((d.receta && d.receta.ingredientes) || []),
                ...(d.productos||[]).map(p => p.n), ...(d.archivos||[]).map(a => a.name)].map(norm).join(" | ");
-  return q.split(/\s+/).every(w => hay.includes(w));
+  const palabras = q.split(/\s+/);
+  if(palabras.every(w => hay.includes(w))) return true;
+  // Texto extraído del PDF al subirlo o con «Indexar texto» (Fase 3).
+  if(d.textoBuscable){
+    const todo = hay + " | " + norm(d.textoBuscable);
+    return palabras.every(w => todo.includes(w));
+  }
+  return false;
 }
 function subVisible(d){
   if(activeCat !== "recetas" || activeSub === "todas") return true;
@@ -2090,6 +2137,50 @@ async function ensurePdfjs(){
   pdfjsLib = await import(`https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_VER}/pdf.min.mjs`);
   pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_VER}/pdf.worker.min.mjs`;
   return pdfjsLib;
+}
+
+/* Texto buscable de un PDF (Fase 3): se extrae al subirlo y se guarda en la
+   ficha (textoBuscable, máx. 50.000 caracteres) para que el buscador encuentre
+   palabras de dentro del documento. Si es un escaneo sin texto, queda vacío. */
+const MAX_TEXTO_BUSCABLE = 50000;
+async function extraerTextoPdfDatos(datos){
+  const lib = await ensurePdfjs();
+  const tarea = lib.getDocument({ data: datos });
+  const pdf = await tarea.promise;
+  let out = "";
+  try{
+    for(let i = 1; i <= pdf.numPages && out.length < MAX_TEXTO_BUSCABLE; i++){
+      const page = await pdf.getPage(i);
+      const tc = await page.getTextContent();
+      out += tc.items.map(it => ("str" in it ? it.str : "") + (it.hasEOL ? "\n" : " ")).join("") + "\n";
+    }
+  }finally{ try{ await tarea.destroy(); }catch(_){} }
+  return out.replace(/[ \t]+/g, " ").trim().slice(0, MAX_TEXTO_BUSCABLE);
+}
+async function textoBuscableDeArchivo(file){
+  if(!file || !(/pdf/i.test(file.type || "") || /\.pdf$/i.test(file.name || ""))) return "";
+  try{ return await extraerTextoPdfDatos(new Uint8Array(await file.arrayBuffer())); }
+  catch(_){ return ""; }   // si no se puede leer, la subida sigue igual
+}
+async function indexarPdf(d, btn){
+  if(!puedeEditar() || !d.filePath) return;
+  const txtBtn = btn ? btn.innerHTML : "";
+  if(btn){ btn.disabled = true; btn.textContent = "Indexando…"; }
+  try{
+    const blob = await getBlob(storageRef(storage, d.filePath));
+    const texto = await extraerTextoPdfDatos(new Uint8Array(await blob.arrayBuffer()));
+    if(texto.replace(/\s/g, "").length < 40){
+      alert("Este PDF no tiene texto que se pueda leer (parece un escaneo o una foto), así que no se puede indexar para el buscador.");
+      return;
+    }
+    await updateDoc(doc(db, COL, d.id), { textoBuscable: texto, textoIndexadoEn: new Date().toISOString(), ...selloEdicion() });
+    toast(`Texto indexado (${texto.length.toLocaleString("es-ES")} caracteres): ya se puede buscar dentro de este PDF`);
+    openViewer(d.id);
+  }catch(e){
+    alert("No se pudo indexar el PDF. Revisa la conexión e inténtalo de nuevo.");
+  }finally{
+    if(btn && btn.isConnected){ btn.disabled = false; btn.innerHTML = txtBtn; }
+  }
 }
 
 // Estado del visor abierto, para poder liberar memoria al cerrarlo.
@@ -2611,12 +2702,14 @@ function openViewer(id){
           </span></div></div>`;
   }else if(d.receta){
     content.innerHTML = recetaHtml(d) + media +
-      meta(`<button class="btn-vprint web-only" data-act="print-rec">${ICO.print} Imprimir receta</button>`);
+      meta(`<button class="btn-vprint web-only" data-act="print-rec">${ICO.print} Imprimir receta</button>` +
+        (puedeEditar() && d.filePath && isPdf(d) ? `<button class="btn-vprint" data-act="indexar">${d.textoBuscable ? "Reindexar texto" : "Indexar texto"}</button>` : ""));
   }else if(hasFile || driveId){
     const convertible = d.cat === "recetas" && hasFile && isPdf(d);
     content.innerHTML = media +
       (d.desc ? `<div class="vinfo">${escapeHtml(d.desc)}</div>` : "") +
-      meta(convertible ? `<button class="btn-vprint" data-act="convertir" style="color:var(--shu);border-color:#e4c9c6">${ICO.edit} Pasar a ficha de receta</button>` : "");
+      meta((convertible ? `<button class="btn-vprint" data-act="convertir" style="color:var(--shu);border-color:#e4c9c6">${ICO.edit} Pasar a ficha de receta</button>` : "") +
+        (puedeEditar() && d.filePath && isPdf(d) ? `<button class="btn-vprint" data-act="indexar" title="Extrae el texto del PDF para poder buscar dentro de él">${d.textoBuscable ? "Reindexar texto" : "Indexar texto"}</button>` : ""));
   }else{
     content.innerHTML = `
       <div class="viewer-fallback"><p>Esta ficha <b>no tiene archivo</b> todavía.</p><p style="margin-top:8px">Pulsa <b>Editar</b> para adjuntarle uno.</p></div>
@@ -2637,6 +2730,7 @@ function openViewer(id){
   });
   on("print-rec", () => printReceta(d.id, (VS && VS.factor) || 1));
   on("convertir", e => convertirPdf(d, e.currentTarget));
+  on("indexar", e => indexarPdf(d, e.currentTarget));
   on("print-file", () => printFile());
   on("download", () => descargar());
   on("open-out", () => abrirFuera());
@@ -2678,8 +2772,8 @@ const tamano = b => !b ? "" : b < 1048576 ? `${Math.max(1,Math.round(b/1024))} K
 
 function productosHtml(d){
   const ps = d.productos || [];
-  const filas = ps.map((p,i) => `<tr data-q="${escapeHtml(norm(p.n+" "+p.f))}">
-      <td>${escapeHtml(p.n)}</td><td>${escapeHtml(p.f||"")}</td>
+  const filas = ps.map((p,i) => `<tr class="${p.alerta ? "alerta" : ""}" data-q="${escapeHtml(norm(p.n+" "+p.f))}">
+      <td>${escapeHtml(p.n)}${p.alerta ? `<span class="alerta-tag" title="Variación de precio de al menos el ${UMBRAL_ALERTA_PRECIO} %">⚠ ${p.alerta.pct > 0 ? "+" : ""}${p.alerta.pct} %</span>` : ""}</td><td>${escapeHtml(p.f||"")}</td>
       <td class="pr">${escapeHtml(p.p||"—")}${varHtml(variacion(p.pa, p.p))}${p.pa ? `<div class="fe" title="Precio anterior">antes ${escapeHtml(p.pa)}</div>` : ""}</td><td class="fe">${fechaCorta(p.fecha)}</td></tr>`).join("");
   return `<div class="psec"><h4>Productos que se le compran ${ps.length?`<span class="n">${ps.length}</span>`:""}</h4>
     ${!ps.length ? `<div class="muted">Aún no hay productos. Pulsa <b>Editar</b> para añadirlos.</div>` : `
@@ -3437,7 +3531,9 @@ async function ftGuardar(){
     const cat = $("ftCat").value;
     const data = { title:doc.titulo.slice(0,200), cat, centro: activeCentro !== "todos" ? activeCentro : CENTRO_FICHAS_ANTIGUAS,
       tags:["rellenable"], desc:"Documento con casillas de precio generado desde una foto.",
-      filePath:path, fileName:nombre, fileType:"application/pdf", fileSize:file.size, ...selloCreacion() };
+      filePath:path, fileName:nombre, fileType:"application/pdf", fileSize:file.size,
+      textoBuscable: [doc.titulo, ...doc.tablas.flatMap(t => [t.titulo, ...(t.columnas || []), ...(t.filas || []).flat()])].join(" ").slice(0, MAX_TEXTO_BUSCABLE),
+      textoIndexadoEn: new Date().toISOString(), ...selloCreacion() };
     const w = addDoc(collection(db, COL), data); w.catch(()=>{});
     await Promise.race([ w, sleep(8000) ]);
     toast("Guardado en la Biblioteca");
@@ -3548,6 +3644,23 @@ function proximaEntrega(dias){
   }
   return "";
 }
+/* Eventos elegibles para asignar un pedido: de hace 60 días en adelante. */
+function opcionesEvento(sel = ""){
+  const desde = isoMasDias(-60);
+  const evs = EVENTOS.filter(e => e.fecha >= desde)
+    .sort((a, b) => (b.fecha + (b.hora || "")).localeCompare(a.fecha + (a.hora || "")));
+  return `<option value="">— Sin asignar —</option>` + evs.map(e =>
+    `<option value="${e.id}" ${e.id === sel ? "selected" : ""}>${escapeHtml(evDia(e.fecha))} · ${escapeHtml(e.cliente)} · ${evTotalPax(e)} pax · ${escapeHtml(centroShort(e.centro || CENTRO_FICHAS_ANTIGUAS))}</option>`).join("");
+}
+const nombreEvento = id => { const e = EVENTOS.find(x => x.id === id); return e ? `${evDia(e.fecha)} · ${e.cliente}` : ""; };
+/* Gasto asignado a un evento (pedidos enviados con eventoId) y coste por comensal. */
+function gastoEvento(e){
+  const ps = PEDIDOS.filter(p => p.eventoId === e.id);
+  const total = Math.round(ps.reduce((sum, p) => sum + (p.total || 0), 0) * 100) / 100;
+  const pax = evTotalPax(e);
+  return { pedidos: ps.length, total, porPax: pax > 0 && ps.length ? total / pax : null,
+           sinPrecio: ps.reduce((sum, p) => sum + (p.sinPrecio || 0), 0) };
+}
 let PED = null;   // { d, cant:{i:texto} }
 function abrirPedido(id, prep = null){
   const d = DOCS.find(x => x.id === id); if(!d) return;
@@ -3565,6 +3678,7 @@ function abrirPedido(id, prep = null){
   $("pedCentro").innerHTML = (opciones.length ? opciones : CENTROS).map(x => `<option value="${x.id}">${escapeHtml(x.name)}</option>`).join("");
   if(activeCentro !== "todos" && opciones.some(x => x.id === activeCentro)) $("pedCentro").value = activeCentro;
   $("pedEntrega").value = proximaEntrega(d.dias);
+  $("pedEvento").innerHTML = opcionesEvento(prep ? (prep.eventoId || "") : "");
   $("pedExtra").value = "";
   const ps = d.productos || [];
   $("pedProdField").classList.toggle("hidden", !ps.length);
@@ -3695,10 +3809,13 @@ function entregaISO(txt){
 function guardarPedido(via){
   const d = PED && PED.d; if(!d) return;
   const { lineas, extra, total, sinPrecio } = lineasPedido();
+  const eventoId = $("pedEvento").value;
   const data = { provId:d.id, prov:d.title, centro:$("pedCentro").value,
     entrega:$("pedEntrega").value.trim(), entregaISO:entregaISO($("pedEntrega").value),
     lineas, extra, total, sinPrecio, via, estado:"enviado",
     por:(auth.currentUser && auth.currentUser.email) || "" };
+  if(eventoId) data.eventoId = eventoId;
+  else if(PED.savedId) data.eventoId = deleteField();
   try{
     if(PED.savedId){
       Object.assign(data, selloEdicion());
@@ -3766,10 +3883,22 @@ function renderHist(){
       ${abierto ? `<div class="hdet">
         ${(p.lineas||[]).map(l => `<div class="l"><span>${escapeHtml(l.q)} · ${escapeHtml(l.n)}${l.f ? ` <span style="color:var(--sumi-soft)">(${escapeHtml(l.f)})</span>` : ""}</span><span class="imp">${l.imp != null ? eur(l.imp) : "sin precio"}</span></div>`).join("")}
         ${(p.extra||[]).map(x => `<div class="l"><span>${escapeHtml(x)}</span><span class="imp">sin precio</span></div>`).join("")}
-        <div class="acc"><span>${p.entrega ? `Entrega: ${escapeHtml(p.entrega)}` : ""}${p.por ? ` · por ${escapeHtml(p.por)}` : ""}</span><button data-del="${p.id}">Eliminar</button></div>
+        <div class="acc"><span>${p.entrega ? `Entrega: ${escapeHtml(p.entrega)}` : ""}${p.por ? ` · por ${escapeHtml(p.por)}` : ""}${p.eventoId ? ` · evento: ${escapeHtml(nombreEvento(p.eventoId) || "asignado")}` : ""}</span>
+        ${puedeEditar() ? `<span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><select data-evsel="${p.id}" aria-label="Evento al que va este pedido">${opcionesEvento(p.eventoId || "")}</select>
+        <button data-asignar="${p.id}">Asignar</button><button data-del="${p.id}">Eliminar</button></span>` : ""}</div>
       </div>` : ""}`;
   }).join("");
   $("histList").querySelectorAll(".hrow").forEach(b => b.addEventListener("click", () => { HIST_ABIERTO = HIST_ABIERTO === b.dataset.id ? null : b.dataset.id; renderHist(); }));
+  $("histList").querySelectorAll("[data-asignar]").forEach(b => b.addEventListener("click", async e => {
+    e.stopPropagation();
+    const sel = $("histList").querySelector(`[data-evsel="${b.dataset.asignar}"]`);
+    const eventoId = sel ? sel.value : "";
+    try{
+      await updateDoc(doc(db, "pedidos", b.dataset.asignar),
+        { eventoId: eventoId || deleteField(), ...selloEdicion() });
+      toast(eventoId ? "Pedido asignado al evento" : "Pedido sin asignar");
+    }catch(_){ alert("No se pudo asignar el pedido."); }
+  }));
   $("histList").querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", async e => {
     e.stopPropagation();
     if(!confirm("¿Mover este pedido a la papelera? Se podrá restaurar durante 30 días.")) return;
@@ -3844,6 +3973,77 @@ function pedidosFichaHtml(d){
         <div class="pv">${n} línea${n===1?"":"s"}<small>${escapeHtml(centroShort(p.centro))}</small></div>
         <div class="im imp">${p.total ? eur(p.total) : "—"}</div></div>`; }).join("")}</div>
     <button class="linkbtn" data-act="historial" style="margin-top:8px">Ver todos sus pedidos →</button></div>`;
+}
+
+/* ==================== INFORME DE GASTO (Fase 3) ====================
+   Desde los pedidos enviados: por proveedor, centro y mes, con barras CSS.
+   Solo admin/editor. Los pedidos sin evento asignado se listan aparte. */
+function abrirGasto(){
+  if(!puedeEditar()){ alert("Tu cuenta es de solo lectura."); return; }
+  $("gastoCentro").innerHTML = `<option value="todos">Todos los centros</option>` +
+    CENTROS.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join("");
+  $("gastoCentro").value = activeCentro;
+  renderGasto();
+  aplicarVerImportes();
+  show("gastoOverlay");
+}
+function pedidosPeriodo(){
+  const per = $("gastoPeriodo").value, cen = $("gastoCentro").value;
+  const ahora = new Date();
+  const mesDe = (y, m) => `${y}-${String(m + 1).padStart(2, "0")}`;
+  let desde = "", hasta = "9999-99";
+  if(per === "mes") desde = mesDe(ahora.getFullYear(), ahora.getMonth());
+  else if(per === "mesAnterior"){
+    const d = new Date(ahora.getFullYear(), ahora.getMonth() - 1, 1);
+    desde = hasta = mesDe(d.getFullYear(), d.getMonth());
+  }else if(per !== "todo"){
+    const d = new Date(ahora.getFullYear(), ahora.getMonth() - (+per - 1), 1);
+    desde = mesDe(d.getFullYear(), d.getMonth());
+  }
+  return PEDIDOS
+    .filter(p => cen === "todos" || p.centro === cen || p.centro === AMBOS)
+    .filter(p => { const m = fechaPedido(p).mes; return m && m >= desde && m <= hasta; })
+    .sort(ordenPedidos);
+}
+function barrasGasto(titulo, grupos){
+  const filas = [...grupos.entries()].map(([k, v]) => ({ k, ...v })).sort((a, b) => b.total - a.total);
+  if(!filas.length) return "";
+  const max = Math.max(...filas.map(f => f.total), 1);
+  return `<div class="gasto-sec">${titulo}</div>` + filas.map(f =>
+    `<div class="gasto-row"><span>${escapeHtml(f.k)} <small style="opacity:.65">(${f.n})</small></span>
+     <span class="gasto-bar"><i style="width:${Math.max(2, Math.round(f.total / max * 100))}%"></i></span>
+     <span class="imp">${eur(f.total)}</span></div>`).join("");
+}
+function renderGasto(){
+  const lista = pedidosPeriodo();
+  const total = Math.round(lista.reduce((s, p) => s + (p.total || 0), 0) * 100) / 100;
+  const sinPrecio = lista.reduce((s, p) => s + (p.sinPrecio || 0), 0);
+  const agrupa = clave => {
+    const g = new Map();
+    lista.forEach(p => {
+      const k = clave(p);
+      const v = g.get(k) || { total: 0, n: 0 };
+      v.total = Math.round((v.total + (p.total || 0)) * 100) / 100; v.n++;
+      g.set(k, v);
+    });
+    return g;
+  };
+  const sinAsignar = lista.filter(p => !p.eventoId);
+  const asignados = lista.filter(p => p.eventoId);
+  $("gastoBox").innerHTML =
+    `<div class="hist-resumen"><span><b>${lista.length}</b> pedido(s) enviado(s)</span>
+     <span class="imp">Total estimado <b>${eur(total)}</b>${sinPrecio ? ` <small>+ ${sinPrecio} línea(s) sin precio</small>` : ""}</span></div>` +
+    (lista.length ? "" : `<div class="cp-msg">No hay pedidos enviados en este periodo.</div>`) +
+    barrasGasto("Por proveedor", agrupa(p => p.prov || "Sin proveedor")) +
+    barrasGasto("Por centro", agrupa(p => centroName(p.centro))) +
+    barrasGasto("Por mes de entrega", agrupa(p => { const m = fechaPedido(p).mes; return m ? `${MESES[+m.slice(5) - 1]} ${m.slice(0, 4)}` : "Sin fecha"; })) +
+    `<div class="gasto-sec">Coste por evento</div>
+     <div style="font-size:13.5px">${asignados.length
+       ? `${asignados.length} pedido(s) asignado(s) a eventos · ${eur(asignados.reduce((s, p) => s + (p.total || 0), 0))}. El €/pax sale en la tarjeta de cada evento.`
+       : "Ningún pedido del periodo está asignado a un evento. Asígnalos al hacer el pedido o desde «Pedidos hechos»."}</div>` +
+    (sinAsignar.length ? `<div class="gasto-sec">Sin asignar a evento (${sinAsignar.length})</div>` +
+      sinAsignar.slice(0, 20).map(p => `<div class="gasto-row"><span>${escapeHtml(p.prov)} <small style="opacity:.65">${escapeHtml(fechaPedido(p).tit)} · ${escapeHtml(centroShort(p.centro))}</small></span><span></span><span class="imp">${p.total ? eur(p.total) : "—"}</span></div>`).join("") +
+      (sinAsignar.length > 20 ? `<div class="hint">…y ${sinAsignar.length - 20} más en «Pedidos hechos».</div>` : "") : "");
 }
 
 /* ==================== PANEL HOY Y AVISOS (Fase 2) ====================
@@ -3930,8 +4130,11 @@ function renderHoy(){
     fila("Pedidos preparados sin enviar", prep.map(d => chip(`data-id="${d.id}"`, d.title, ""))) +
     fila(`Pedir hoy · llega ${DIAS_LARGO[MANANA]}`, pedir.map(d => chip(`data-id="${d.id}"`, d.title, d.horaLimite ? "antes de " + d.horaLimite : ""))) +
     fila("Reparten hoy", reparte.map(d => chip(`data-id="${d.id}"`, d.title, d.horaLimite ? "límite: " + d.horaLimite : ""))) +
-    fila("Alertas de precios", alertas.map(a => chip(`data-id="${a.d.id}"`, `${a.d.title} · ${a.p.n}`,
-      `${a.p.alerta.antes} → ${a.p.alerta.ahora} (${a.p.alerta.pct > 0 ? "+" : ""}${a.p.alerta.pct} %)`, "alerta"))) +
+    fila("Alertas de precios", alertas.flatMap(a => [
+      chip(`data-id="${a.d.id}"`, `${a.d.title} · ${a.p.n}`,
+        `${a.p.alerta.antes} → ${a.p.alerta.ahora} (${a.p.alerta.pct > 0 ? "+" : ""}${a.p.alerta.pct} %)`, "alerta"),
+      ...(puedeEditar() ? [chip(`data-descartar-alerta="${a.d.id}:${a.i}"`, "Descartar", "")] : []),
+    ])) +
     fila("Lista de la compra", listaPend.length
       ? [chip(`data-lista="1"`, `${listaPend.length} cosa(s) por comprar`, listaPorCentro.map(x => `${x.c.short}: ${x.n}`).join(" · "))] : []);
   el.innerHTML =
@@ -3944,6 +4147,13 @@ function renderHoy(){
   }));
   el.querySelectorAll("[data-prep]").forEach(b => b.addEventListener("click", () => { EV.vista = "prep"; abrirEventos(); }));
   el.querySelectorAll("[data-lista]").forEach(b => b.addEventListener("click", abrirLista));
+  el.querySelectorAll("[data-descartar-alerta]").forEach(b => b.addEventListener("click", async () => {
+    const [id, idx] = b.dataset.descartarAlerta.split(":");
+    const d = DOCS.find(x => x.id === id); if(!d) return;
+    const productos = (d.productos || []).map((p, i) => { if(i !== +idx) return p; const { alerta, ...resto } = p; return resto; });
+    try{ await updateDoc(doc(db, COL, id), { productos, ...selloEdicion() }); toast("Alerta descartada"); }
+    catch(_){ toast("No se pudo descartar la alerta"); }
+  }));
   const nb = $("notifBtn");
   if(nb) nb.addEventListener("click", async () => {
     try{
@@ -4006,6 +4216,12 @@ function variacion(antes, ahora){
   return pct === 0 ? null : pct;
 }
 const varHtml = pct => pct == null ? "" : `<span class="var ${pct > 0 ? "sube" : "baja"}">${pct > 0 ? "↑ +" : "↓ −"}${Math.abs(pct)} %</span>`;
+/* Alerta si el precio varía al menos UMBRAL_ALERTA_PRECIO % (Fase 3). */
+function alertaPrecio(antes, ahora){
+  const pct = variacion(antes, ahora);
+  return pct !== null && Math.abs(pct) >= UMBRAL_ALERTA_PRECIO
+    ? { antes: String(antes), ahora: String(ahora), pct, fecha: hoyISO() } : null;
+}
 const numTxt = n => n === Math.round(n) ? String(n) : n.toLocaleString("es-ES",{maximumFractionDigits:2});
 let cpLinkedProv = "";   // proveedor de ComparaPrecios enlazado a la ficha que se edita
 
@@ -4051,7 +4267,10 @@ async function cpActualizarTodos(){
         const pct = variacion(p.p, it.p);
         if(pct > 0) res.sube++; else if(pct < 0) res.baja++;
         cambios++;
-        return { ...p, f:it.f, p:it.p, fecha:it.fecha, cp:it.id, ...(p.p && p.p !== it.p ? { pa:p.p } : {}) };
+        const nuevo = { ...p, f:it.f, p:it.p, fecha:it.fecha, cp:it.id, ...(p.p && p.p !== it.p ? { pa:p.p } : {}) };
+        const al = alertaPrecio(p.p, it.p);
+        if(al) nuevo.alerta = al; else delete nuevo.alerta;
+        return nuevo;
       });
       const usados = new Set(productos.map(p => p.cp).filter(Boolean));
       res.nuevos += items.filter(i => !usados.has(i.id) && !productos.some(p => norm(p.n) === norm(i.n))).length;
@@ -4247,7 +4466,12 @@ function cpAplicar(){
   let nuevos = 0, act = 0;
   for(const it of elegidos){
     const fila = formProd.find(p => p.cp === it.id) || formProd.find(p => norm(p.n) === norm(it.n));
-    if(fila){ Object.assign(fila, { f:it.f, pa: fila.p && fila.p !== it.p ? fila.p : (fila.pa||""), p:it.p, p0:it.p, fecha:it.fecha, cp:it.id }); act++; }
+    if(fila){
+      const al = alertaPrecio(fila.p, it.p);
+      Object.assign(fila, { f:it.f, pa: fila.p && fila.p !== it.p ? fila.p : (fila.pa||""), p:it.p, p0:it.p, fecha:it.fecha, cp:it.id });
+      if(al) fila.alerta = al; else delete fila.alerta;
+      act++;
+    }
     else { formProd.push({ n:it.n, f:it.f, p:it.p, p0:it.p, fecha:it.fecha, cp:it.id }); nuevos++; }
   }
   cpLinkedProv = $("cpProv").value;
@@ -4317,13 +4541,17 @@ async function prepararArchivosProveedor(btn, subidos){
 }
 function productosDelFormulario(){
   return formProd
-    .map(p => ({ n:p.n.trim(), f:p.f.trim(), p:p.p.trim(), fecha:p.fecha||"", p0:p.p0, cp:p.cp||"", pa:p.pa||"" }))
+    .map(p => ({ n:p.n.trim(), f:p.f.trim(), p:p.p.trim(), fecha:p.fecha||"", p0:p.p0, cp:p.cp||"", pa:p.pa||"", alerta:p.alerta || null }))
     .filter(p => p.n)
     .map(p => {
       const cambia = p.p && p.p0 && p.p !== p.p0;          // editado a mano: el anterior pasa a 'pa'
       const pa = cambia ? p.p0 : p.pa;
+      // Alerta de variación >= UMBRAL_ALERTA_PRECIO %: nueva si cambió a mano,
+      // conservada si venía de ComparaPrecios y el precio no se ha tocado.
+      const alerta = cambia ? alertaPrecio(p.p0, p.p) : (p.alerta && p.alerta.ahora === p.p ? p.alerta : null);
       return { n:p.n, f:p.f, p:p.p, fecha: p.p && p.p !== p.p0 ? hoyISO() : (p.p ? p.fecha : ""),
-               ...(p.cp ? { cp:p.cp } : {}), ...(pa && pa !== p.p ? { pa } : {}) };
+               ...(p.cp ? { cp:p.cp } : {}), ...(pa && pa !== p.p ? { pa } : {}),
+               ...(alerta ? { alerta } : {}) };
     });
 }
 
@@ -4334,7 +4562,7 @@ function openForm(id=null){
   editingId = d ? d.id : null;
   quitarArchivo = false;
   $("f-file").multiple = !d;   // varios archivos solo al crear
-  formProd = ((d && d.productos) || []).map(p => ({ n:p.n||"", f:p.f||"", p:p.p||"", fecha:p.fecha||"", p0:p.p||"", cp:p.cp||"", pa:p.pa||"" }));
+  formProd = ((d && d.productos) || []).map(p => ({ n:p.n||"", f:p.f||"", p:p.p||"", fecha:p.fecha||"", p0:p.p||"", cp:p.cp||"", pa:p.pa||"", ...(p.alerta ? { alerta:p.alerta } : {}) }));
   cpLinkedProv = (d && d.cpProveedor) || "";
   formArch = ((d && d.archivos) || []).map(a => ({...a}));
   if(d && d.cat === "proveedores" && (d.filePath || d.fileUrl || d.link))
@@ -5190,6 +5418,7 @@ function tarjetaEvento(e){
     <div class="m">${porSec.join("<br>") || "Sin platos todavía"}</div>
     ${(e.parts||[]).length ? `<div class="ev-al">${e.parts.map(escapeHtml).join(" · ")}</div>` : ""}
     ${(e.pend||[]).length ? `<div class="ev-pe">⚠ ${e.pend.map(escapeHtml).join(" · ")}</div>` : ""}
+    ${puedeEditar() && gastoEvento(e).pedidos ? `<div class="ev-gasto">Gasto asignado ${eur(gastoEvento(e).total)}${gastoEvento(e).porPax !== null ? ` · ${eur(gastoEvento(e).porPax)}/pax` : ""} (${gastoEvento(e).pedidos} pedido(s))</div>` : ""}
   </button>`;
 }
 // "Pierna de cordero deshuesada y asada…" → "Pierna de cordero"
@@ -5205,9 +5434,23 @@ function tablaServicios(evs, cls){
 function resumenPantalla(evs){
   const filas = [...filasResumen(evs), ...filasPan(evs, true)];
   const [a, b] = partirFilas(filas);
+  let gasto = "";
+  if(puedeEditar() && evs.length){
+    const ids = new Set(evs.map(e => e.id));
+    const asignados = PEDIDOS.filter(p => ids.has(p.eventoId));
+    const ini = evs[0].fecha, fin = evs[evs.length - 1].fecha;
+    const sinAsignar = PEDIDOS.filter(p => !p.eventoId && p.entregaISO >= ini && p.entregaISO <= fin);
+    const total = asignados.reduce((s, p) => s + (p.total || 0), 0);
+    const pax = evs.reduce((s, e) => s + evTotalPax(e), 0);
+    gasto = `<div class="ev-box"><h3>Gasto de la semana</h3>
+      <div style="font-size:13.5px">${asignados.length
+        ? `Asignado a eventos: <b>${eur(total)}</b>${pax ? ` · ${eur(total / pax)}/pax` : ""} (${asignados.length} pedido(s)).`
+        : "Ningún pedido asignado a los eventos de esta semana todavía."}
+      ${sinAsignar.length ? `<br>Sin asignar con entrega esta semana: ${sinAsignar.map(p => `${escapeHtml(p.prov)} (${p.total ? eur(p.total) : "sin importe"})`).join(" · ")}.` : ""}</div></div>`;
+  }
   return `<div class="ev-box"><h3>Servicios de la semana</h3>${tablaServicios(evs, "ev-tab")}</div>
     <div class="ev-box"><h3>Resumen de platos</h3><div class="hint">${escapeHtml(notaCalculo(evs))}</div>
-    <div class="ev-res">${tablaHtml(a, "ev-tab")}${tablaHtml(b, "ev-tab")}</div></div>`;
+    <div class="ev-res">${tablaHtml(a, "ev-tab")}${tablaHtml(b, "ev-tab")}</div></div>` + gasto;
 }
 
 /* ---- Planning para imprimir: una hoja por día + resumen de la semana ---- */
@@ -5864,6 +6107,9 @@ $("cpOpen").addEventListener("click", cpOpen);
 $("cpAllBtn").addEventListener("click", cpActualizarTodos);
 $("cpProvBtn").addEventListener("click", cpImportarProveedores);
 $("histBtn").addEventListener("click", () => abrirHistorial());
+$("gastoBtn").addEventListener("click", abrirGasto);
+$("gastoPeriodo").addEventListener("change", renderGasto);
+$("gastoCentro").addEventListener("change", renderGasto);
 $("ftBtn").addEventListener("click", abrirFotoTabla);
 $("listaBtn").addEventListener("click", abrirLista);
 $("hoyBtn").addEventListener("click", () => { query_ = ""; $("search").value = ""; render(); $("hoybar").scrollIntoView({ behavior:"smooth", block:"start" }); });

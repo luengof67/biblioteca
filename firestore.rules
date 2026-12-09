@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Biblioteca · reglas de Firestore (Fase 1: roles, centros y papelera · Fase 2: contador IA)
+// Biblioteca · reglas de Firestore (Fase 1: roles, centros y papelera · Fases 2-3: contador IA, texto buscable y eventoId)
 // Solo pueden entrar las cuentas con documento en "permitidos" cuyo ID sea su UID.
 // Ese documento puede llevar:
 //   rol:     "admin" | "editor" | "lectura"   (sin rol = editor, compatibilidad)
@@ -69,6 +69,8 @@ service cloud.firestore {
         && (!('productos' in d) || (d.productos is list && d.productos.size() <= 500))
         && (!('archivos' in d) || (d.archivos is list && d.archivos.size() <= 100))
         && (!('cpProveedor' in d) || (d.cpProveedor is string && d.cpProveedor.size() <= 100))
+        && (!('textoBuscable' in d) || (d.textoBuscable is string && d.textoBuscable.size() <= 50000))
+        && (!('textoIndexadoEn' in d) || (d.textoIndexadoEn is string && d.textoIndexadoEn.size() <= 40))
         && (!('sub' in d) || (d.sub is string && d.sub.size() <= 40))
         && (!('receta' in d) || (d.receta is map
               && (!('ingredientes' in d.receta) || d.receta.ingredientes is list)
@@ -101,6 +103,7 @@ service cloud.firestore {
         && d.lineas is list && d.lineas.size() <= 500
         && (!('extra' in d) || (d.extra is list && d.extra.size() <= 200))
         && (!('total' in d) || d.total is number)
+        && (!('eventoId' in d) || (d.eventoId is string && d.eventoId.size() <= 200))
         && (!('centro' in d) || d.centro is string)
         && auditoriaValida(d);
     }
