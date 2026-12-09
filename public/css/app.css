@@ -557,6 +557,25 @@
   .dia-l .q{font-weight:700;margin-right:6px}
   .dia-l .imp{color:var(--sumi-soft);white-space:nowrap}
 
+  /* Comprobación de recepción de pedidos */
+  .rec-badge{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:4px;white-space:nowrap;vertical-align:1px}
+  .rec-badge.sin{background:var(--steel);color:var(--sumi-soft)}
+  .rec-badge.completo{background:#E3F0E4;color:#2E6B34}
+  .rec-badge.incidencias{background:#FBE9E7;color:var(--shu)}
+  .hdet .acc .rec-btn{color:var(--frio)}
+  .dia-pn .rec-btn{border:1px solid var(--steel-2);background:#fff;color:var(--frio);border-radius:6px;padding:4px 9px;font:inherit;font-size:11px;font-weight:700;cursor:pointer}
+  .rec-foto{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 4px}
+  .rec-foto label{cursor:pointer}
+  .rec-row{display:grid;grid-template-columns:1fr 110px 128px 110px;gap:8px;align-items:center;padding:9px 0;border-bottom:1px dotted var(--steel-2);font-size:14px}
+  .rec-row .sub{font-size:12px;color:var(--sumi-soft)}
+  .rec-row input,.rec-row select{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:14px;text-align:center;background:#fff}
+  .rec-row input:disabled,.rec-row select:disabled{background:var(--washi-2);color:var(--sumi-soft)}
+  .rec-row .rec-est{font-size:12px;font-weight:800;text-align:center}
+  .rec-est.ok{color:#2E6B34}.rec-est.falta,.rec-est.no-llego{color:var(--shu)}.rec-est.sobra{color:#9A6B00}
+  .rec-row.leida{background:#FBF4E4}
+  .rec-row .rec-precio-aviso{display:block;font-size:11px;font-weight:700;color:var(--shu);text-align:center;margin-top:3px}
+  @media (max-width:560px){ .rec-row{grid-template-columns:1fr 86px 104px} .rec-row .rec-precio{grid-column:2/4} }
+
   /* Foto → tabla rellenable */
   .ft-foto{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
   .ft-foto img{max-height:120px;max-width:180px;border-radius:8px;border:1px solid var(--steel-2)}
