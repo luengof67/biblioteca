@@ -9,3 +9,5 @@ workers_dev = true
 [vars]
 # Modelo que usa el lector cuando la IA está activada. Puedes cambiarlo aquí.
 MODELO = "claude-haiku-5-5"
+# Límite de usos de IA por usuario y día (0 = sin límite).
+LIMITE_IA_DIA = "60"

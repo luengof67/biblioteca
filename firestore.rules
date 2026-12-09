@@ -1,14 +1,63 @@
 rules_version = '2';
 
-// Biblioteca · reglas de Firestore
-// Solo pueden entrar las cuentas que tengan un documento en la colección "permitidos"
-// cuyo ID sea su UID (lo creas a mano desde la consola de Firebase).
+// Biblioteca · reglas de Firestore (Fase 1: roles, centros y papelera · Fases 2-3: contador IA, texto buscable y eventoId)
+// Solo pueden entrar las cuentas con documento en "permitidos" cuyo ID sea su UID.
+// Ese documento puede llevar:
+//   rol:     "admin" | "editor" | "lectura"   (sin rol = editor, compatibilidad)
+//   centros: ["guadiana"] | ["hotel2"] | ["guadiana","hotel2"] | ["ambos"] | [] (= ambos)
+// admin: todo, incluido restaurar y borrar definitivamente de la papelera.
+// editor: crea/edita y mueve a la papelera (borrado suave). lectura: solo lee.
+// OJO al desplegar: asigna antes el rol admin a tu cuenta en la consola,
+// si no nadie podrá restaurar ni borrar definitivamente. Ver docs/fase-0-1.md.
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function permiso() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/permitidos/$(request.auth.uid))
+        ? get(/databases/$(database)/documents/permitidos/$(request.auth.uid)).data
+        : {};
+    }
     function permitido() {
       return request.auth != null
         && exists(/databases/$(database)/documents/permitidos/$(request.auth.uid));
+    }
+    function rol() {
+      let r = permiso().get('rol', 'editor');
+      return r in ['admin', 'editor', 'lectura'] ? r : 'editor';
+    }
+    function esAdmin() { return permitido() && rol() == 'admin'; }
+    function puedeEditar() { return permitido() && rol() in ['admin', 'editor']; }
+    function centros() {
+      let c = permiso().get('centros', []);
+      return c is list ? c : [];
+    }
+    // Sin restricción: admin, centros vacío o con "ambos".
+    function centroPermitido(c) {
+      return esAdmin()
+        || c == ''
+        || centros().size() == 0
+        || 'ambos' in centros()
+        || (c == 'ambos' && 'guadiana' in centros() && 'hotel2' in centros())
+        || c in centros();
+    }
+    // Campos de auditoría y papelera, si vienen, con el tipo correcto.
+    function auditoriaValida(d) {
+      return (!('borrado' in d) || d.borrado is bool)
+        && (!('borradoPor' in d) || (d.borradoPor is string && d.borradoPor.size() <= 200))
+        && (!('creadoPor' in d) || (d.creadoPor is string && d.creadoPor.size() <= 200))
+        && (!('editadoPor' in d) || (d.editadoPor is string && d.editadoPor.size() <= 200))
+        && (!('borradoEn' in d) || d.borradoEn is timestamp)
+        && (!('creadoEn' in d) || d.creadoEn is timestamp)
+        && (!('editadoEn' in d) || d.editadoEn is timestamp);
+    }
+    // Crear ya borrado (restaurar una copia con papelera) solo admin.
+    function creacionPapeleraOk(d) {
+      return d.get('borrado', false) != true || esAdmin();
+    }
+    // Un editor no toca lo que está en la papelera; restaurar es solo de admin.
+    function papeleraOk() {
+      return resource.data.get('borrado', false) != true || esAdmin();
     }
 
     function fichaValida(d) {
@@ -17,16 +66,17 @@ service cloud.firestore {
         && (!('centro' in d) || d.centro is string)
         && (!('tags' in d) || d.tags is list)
         && (!('filePath' in d) || d.filePath.matches('archivos/.*'))
-        // Proveedores: productos que se le compran y archivos por apartado
         && (!('productos' in d) || (d.productos is list && d.productos.size() <= 500))
         && (!('archivos' in d) || (d.archivos is list && d.archivos.size() <= 100))
         && (!('cpProveedor' in d) || (d.cpProveedor is string && d.cpProveedor.size() <= 100))
-        // Recetas: tipo de receta y ficha con ingredientes y pasos
+        && (!('textoBuscable' in d) || (d.textoBuscable is string && d.textoBuscable.size() <= 50000))
+        && (!('textoIndexadoEn' in d) || (d.textoIndexadoEn is string && d.textoIndexadoEn.size() <= 40))
         && (!('sub' in d) || (d.sub is string && d.sub.size() <= 40))
         && (!('receta' in d) || (d.receta is map
               && (!('ingredientes' in d.receta) || d.receta.ingredientes is list)
               && (!('pasos' in d.receta) || d.receta.pasos is list)
-              && (!('alergenos' in d.receta) || d.receta.alergenos is list)));
+              && (!('alergenos' in d.receta) || d.receta.alergenos is list)))
+        && auditoriaValida(d);
     }
 
     // Lista de cuentas autorizadas: nadie la puede tocar desde la app.
@@ -36,29 +86,51 @@ service cloud.firestore {
     }
 
     match /documentos/{id} {
-      allow read: if permitido();
-      allow create, update: if permitido() && fichaValida(request.resource.data);
-      allow delete: if permitido();
+      allow read: if permitido() && centroPermitido(resource.data.get('centro', ''));
+      allow create: if puedeEditar() && fichaValida(request.resource.data)
+        && centroPermitido(request.resource.data.get('centro', ''))
+        && creacionPapeleraOk(request.resource.data);
+      allow update: if puedeEditar() && fichaValida(request.resource.data)
+        && centroPermitido(resource.data.get('centro', ''))
+        && centroPermitido(request.resource.data.get('centro', ''))
+        && papeleraOk();
+      // Borrado definitivo: solo admin (la app manda antes a la papelera).
+      allow delete: if esAdmin();
     }
 
-    // Pedidos hechos a proveedores (historial con importe estimado)
     function pedidoValido(d) {
       return d.prov is string && d.prov.size() > 0 && d.prov.size() <= 200
         && d.lineas is list && d.lineas.size() <= 500
         && (!('extra' in d) || (d.extra is list && d.extra.size() <= 200))
         && (!('total' in d) || d.total is number)
-        && (!('centro' in d) || d.centro is string);
+        && (!('eventoId' in d) || (d.eventoId is string && d.eventoId.size() <= 200))
+        && (!('centro' in d) || d.centro is string)
+        && auditoriaValida(d);
     }
-    // Lista de la compra compartida
+    match /pedidos/{id} {
+      allow read: if permitido() && centroPermitido(resource.data.get('centro', ''));
+      allow create: if puedeEditar() && pedidoValido(request.resource.data)
+        && centroPermitido(request.resource.data.get('centro', ''))
+        && creacionPapeleraOk(request.resource.data);
+      allow update: if puedeEditar() && pedidoValido(request.resource.data)
+        && centroPermitido(resource.data.get('centro', ''))
+        && centroPermitido(request.resource.data.get('centro', ''))
+        && papeleraOk();
+      allow delete: if esAdmin();
+    }
+
+    // Lista de la compra compartida (borrado directo: es efímera, sin papelera)
     function compraValida(d) {
       return d.t is string && d.t.size() > 0 && d.t.size() <= 200
         && d.c is string && d.c.size() <= 40
-        && d.hecho is bool;
+        && d.hecho is bool
+        && auditoriaValida(d);
     }
     match /compra/{id} {
-      allow read: if permitido();
-      allow create, update: if permitido() && compraValida(request.resource.data);
-      allow delete: if permitido();
+      allow read: if permitido() && centroPermitido(resource.data.get('c', ''));
+      allow create, update: if puedeEditar() && compraValida(request.resource.data)
+        && centroPermitido(request.resource.data.get('c', ''));
+      allow delete: if puedeEditar() && centroPermitido(resource.data.get('c', ''));
     }
 
     // Eventos (planning de cocina): un documento por servicio
@@ -69,43 +141,66 @@ service cloud.firestore {
         && (!('centro' in d) || d.centro is string)
         && (!('platos' in d) || (d.platos is list && d.platos.size() <= 120))
         && (!('parts' in d) || (d.parts is list && d.parts.size() <= 60))
-        && (!('pend' in d) || (d.pend is list && d.pend.size() <= 60));
+        && (!('pend' in d) || (d.pend is list && d.pend.size() <= 60))
+        && auditoriaValida(d);
     }
     match /eventos/{id} {
-      allow read: if permitido();
-      allow create, update: if permitido() && eventoValido(request.resource.data);
-      allow delete: if permitido();
+      allow read: if permitido() && centroPermitido(resource.data.get('centro', ''));
+      allow create: if puedeEditar() && eventoValido(request.resource.data)
+        && centroPermitido(request.resource.data.get('centro', ''))
+        && creacionPapeleraOk(request.resource.data);
+      allow update: if puedeEditar() && eventoValido(request.resource.data)
+        && centroPermitido(resource.data.get('centro', ''))
+        && centroPermitido(request.resource.data.get('centro', ''))
+        && papeleraOk();
+      allow delete: if esAdmin();
     }
 
-    // Preparaciones: fichas por plato y estado de las tareas del calendario
+    // Preparaciones: sin centro propio; manda el rol. Borrado directo (sin papelera).
     function prepFichaValida(d){
       return d.plato is string && d.plato.size() > 0 && d.plato.size() <= 200
         && d.clave is string && d.clave.size() > 0 && d.clave.size() <= 300
         && d.elab is list && d.elab.size() <= 60
-        && (!('sug' in d) || d.sug is bool);
+        && (!('sug' in d) || d.sug is bool)
+        && auditoriaValida(d);
     }
     function prepTareaValida(d){
       return d.k is string && d.k.size() > 0 && d.k.size() <= 700
         && (!('hecho' in d) || d.hecho is bool)
         && (!('t' in d) || (d.t is string && d.t.size() <= 200))
         && (!('q' in d) || (d.q is string && d.q.size() <= 40))
-        && (!('fecha' in d) || d.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
+        && (!('fecha' in d) || d.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+        && auditoriaValida(d);
     }
     match /prepFichas/{id} {
       allow read: if permitido();
-      allow create, update: if permitido() && prepFichaValida(request.resource.data);
-      allow delete: if permitido();
+      allow create, update: if puedeEditar() && prepFichaValida(request.resource.data);
+      allow delete: if puedeEditar();
     }
     match /prepTareas/{id} {
       allow read: if permitido();
-      allow create, update: if permitido() && prepTareaValida(request.resource.data);
-      allow delete: if permitido();
+      allow create, update: if puedeEditar() && prepTareaValida(request.resource.data);
+      allow delete: if puedeEditar();
     }
 
-    match /pedidos/{id} {
-      allow read: if permitido();
-      allow create, update: if permitido() && pedidoValido(request.resource.data);
-      allow delete: if permitido();
+    // Contador diario de IA (Fase 2): cada cuenta solo lee/escribe el suyo,
+    // con ID uid_YYYY-MM-DD, y solo puede incrementarlo de uno en uno
+    // (no puede reiniciarlo ni borrarlo). Lo escribe el Worker con su token.
+    function iaUsoValido(id, d) {
+      return d.uid == request.auth.uid
+        && d.fecha is string && d.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && id == request.auth.uid + '_' + d.fecha
+        && d.n is int && d.n >= 1 && d.n <= 10000
+        && (!('actualizado' in d) || d.actualizado is timestamp);
+    }
+    match /iaUso/{id} {
+      allow read: if permitido() && resource.data.uid == request.auth.uid;
+      allow create: if permitido() && iaUsoValido(id, request.resource.data)
+        && request.resource.data.n == 1;
+      allow update: if permitido() && iaUsoValido(id, request.resource.data)
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.n == resource.data.n + 1;
+      allow delete: if false;
     }
 
     // Todo lo demás, cerrado.

@@ -1,8 +1,8 @@
 // Biblioteca · service worker
 // Guarda la app y las librerías para que abra aunque no haya conexión.
 // Los datos (Firestore) y los archivos (Storage) no pasan por aquí: Firestore ya tiene su propia caché.
-const CACHE = "biblioteca-v4";
-const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
+const CACHE = "biblioteca-v5";
+const SHELL = ["./", "./index.html", "./css/app.css", "./js/app.js", "./js/util.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 const CDN = ["www.gstatic.com", "fonts.googleapis.com", "fonts.gstatic.com", "cdnjs.cloudflare.com"];
 
 self.addEventListener("install", e => {
@@ -23,12 +23,13 @@ self.addEventListener("fetch", e => {
   const url = new URL(req.url);
 
   // La propia app: primero red (para recibir actualizaciones), si falla, la copia guardada.
+  // HTML, JS y CSS van en red-primero para no mezclar un index nuevo con código viejo.
   if (url.origin === self.location.origin) {
-    if (req.mode === "navigate" || url.pathname.endsWith(".html") || url.pathname.endsWith("/")) {
+    if (req.mode === "navigate" || /\.(html|js|css|webmanifest)$/.test(url.pathname) || url.pathname.endsWith("/")) {
       e.respondWith(
         fetch(req)
-          .then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put("./index.html", copy)); return res; })
-          .catch(() => caches.match("./index.html"))
+          .then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req.mode === "navigate" ? "./index.html" : req, copy)); return res; })
+          .catch(() => caches.match(req).then(hit => hit || caches.match("./index.html")))
       );
       return;
     }
