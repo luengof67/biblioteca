@@ -97,6 +97,14 @@
   .hoybar .hp{padding:5px 11px;border:1px solid var(--line);background:var(--washi);border-radius:100px;font:inherit;font-size:13px;font-weight:600;color:var(--sumi);cursor:pointer}
   .hoybar .hp:hover{border-color:var(--prov)}
   .hoybar .hp small{font-weight:500;color:var(--sumi-soft);margin-left:5px}
+  .hoybar .hoy-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .hoybar .hoy-head b{font-size:15px}
+  .hoybar .hoy-head .bdg{position:static}
+  .hoybar .hoy-head .sp{flex:1}
+  .hoybar .hoy-vacio{font-size:13px;color:var(--sumi-soft)}
+  .hoybar .hoy-pie{font-size:12px;color:var(--sumi-soft);display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .hoybar .hp.alerta{border-color:#d8a7a2;background:#fdf0ef}
+  .hoybar .hp .x{margin-left:6px;opacity:.65;font-weight:800}
   /* Pedido */
   .ped-row{display:grid;grid-template-columns:1fr 92px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dotted var(--line);font-size:14px}
   .ped-row .sub{font-size:12px;color:var(--sumi-soft)}
@@ -886,6 +894,10 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
       <input id="search" type="search" placeholder="Buscar por nombre, etiqueta, contacto…" autocomplete="off">
     </div>
+    <button class="btn-print" id="hoyBtn" title="Panel de hoy y avisos">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>
+      Hoy<span class="bdg hidden" id="hoyBdg"></span>
+    </button>
     <button class="btn-print btn-ev" id="eventosBtn" title="Eventos de la semana y planning de cocina">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3v4M8 3v4M3 9h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/></svg>
       Eventos
@@ -1572,6 +1584,8 @@ let PTAREAS = [];   // estado de las tareas y tareas a mano
 // Permiso de la cuenta (documento permitidos/{uid}: rol y centros).
 // Compatibilidad: sin campo rol = editor de ambos centros, como hasta ahora.
 let PERMISO = { rol: "editor", centros: [] };
+let IA_USO = null;          // usos de IA de hoy (documento iaUso/{uid_fecha})
+let unsubIa = null;
 let BORRADOS = { documentos: [], eventos: [], pedidos: [] };   // papelera (borrado suave)
 const miEmail = () => (auth.currentUser && auth.currentUser.email) || "";
 const esAdmin = () => PERMISO.rol === "admin";
@@ -1626,6 +1640,7 @@ function pararSuscripciones(){
   if(unsubLista){ unsubLista(); unsubLista = null; }
   if(unsubEv){ unsubEv(); unsubEv = null; }
   if(unsubPrep){ unsubPrep.forEach(f => f()); unsubPrep = null; }
+  if(unsubIa){ unsubIa(); unsubIa = null; }
 }
 let firstPaint = true;
 let editingId = null;
@@ -1725,7 +1740,7 @@ function subscribeDocs(user){
   if(unsubLista) unsubLista();
   unsubLista = onSnapshot(consultaCentro("compra", "c", "createdAt", "asc"), { includeMetadataChanges:false }, snap => {
     LISTA = ordenarPor(snap.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:"estimate" }) })), "createdAt", "asc");
-    renderLista();
+    renderLista(); renderHoy();
   }, () => { LISTA = []; renderLista(); });
   // Eventos (planning de cocina)
   if(unsubEv) unsubEv();
@@ -1734,14 +1749,21 @@ function subscribeDocs(user){
       .sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || "")));
     EVENTOS = todos.filter(e => !e.borrado);
     BORRADOS.eventos = todos.filter(e => e.borrado);
-    renderEventos();
+    renderEventos(); renderHoy();
   }, () => { EVENTOS = []; renderEventos(); });
   // Preparaciones: fichas por plato y estado de las tareas
   if(unsubPrep) unsubPrep.forEach(f => f());
   unsubPrep = [
-    onSnapshot(collection(db, "prepFichas"), snap => { PFICHAS = snap.docs.map(d => ({ id:d.id, ...d.data() })); renderEventos(); }, () => { PFICHAS = []; }),
-    onSnapshot(collection(db, "prepTareas"), snap => { PTAREAS = snap.docs.map(d => ({ id:d.id, ...d.data() })); renderEventos(); }, () => { PTAREAS = []; }),
+    onSnapshot(collection(db, "prepFichas"), snap => { PFICHAS = snap.docs.map(d => ({ id:d.id, ...d.data() })); renderEventos(); renderHoy(); }, () => { PFICHAS = []; }),
+    onSnapshot(collection(db, "prepTareas"), snap => { PTAREAS = snap.docs.map(d => ({ id:d.id, ...d.data() })); renderEventos(); renderHoy(); }, () => { PTAREAS = []; }),
   ];
+  // Uso de IA de hoy (lo escribe el Worker; aquí solo se lee para el indicador).
+  if(unsubIa) unsubIa();
+  unsubIa = onSnapshot(doc(db, "iaUso", `${user.uid}_${fechaMadridISO()}`), snap => {
+    IA_USO = snap.exists() ? (+snap.data().n || 0) : 0;
+    renderHoy();
+  }, () => { IA_USO = null; });
+  comprobarLector();   // para saber el límite diario de IA que anuncia el Worker
 }
 function setOffline(on){ $("offline").classList.toggle("hidden", !on); }
 window.addEventListener("online",  ()=>setOffline(false));
@@ -3824,23 +3846,122 @@ function pedidosFichaHtml(d){
     <button class="linkbtn" data-act="historial" style="margin-top:8px">Ver todos sus pedidos →</button></div>`;
 }
 
-/* Franja de la portada: quién reparte hoy y a quién hay que pedir hoy (reparte mañana). */
+/* ==================== PANEL HOY Y AVISOS (Fase 2) ====================
+   Al entrar: eventos de hoy y mañana, preparaciones pendientes/atrasadas,
+   pedidos preparados sin enviar, proveedores a los que pedir hoy, lista de
+   la compra pendiente y alertas de precios (Fase 3). El contador del botón
+   «Hoy» suma los avisos. Notificación local opcional al abrir la app
+   (Notification API, solo si el usuario la activa): el push con la app
+   cerrada requiere FCM y queda como paso posterior. */
+const fechaMadridISO = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone:"Europe/Madrid", year:"numeric", month:"2-digit", day:"2-digit" }).format(d);
+function isoMasDias(n){ const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+const centroOkPanel = c => activeCentro === "todos" || !c || c === activeCentro || c === AMBOS;
+// Alertas de variación de precios: las rellena la Fase 3 en productos[].alerta.
+function alertasPrecio(){
+  const out = [];
+  DOCS.filter(d => d.cat === "proveedores" && centroVisible(d)).forEach(d =>
+    (d.productos || []).forEach((p, i) => { if(p.alerta && Math.abs(p.alerta.pct || 0) >= UMBRAL_ALERTA_PRECIO) out.push({ d, p, i }); }));
+  return out;
+}
+function tareasPanel(){
+  try{
+    const hoy = isoMasDias(0), man = isoMasDias(1);
+    const lunes = lunesDe(new Date());
+    const proximas = calcularPrep(lunes).tareas
+      .concat(calcularPrep(sumaDias(lunes, 7)).tareas)
+      .filter(t => !t.hecho && (t.fecha === hoy || t.fecha === man));
+    const unicas = [...new Map(proximas.map(t => [t.key + "|" + t.fecha, t])).values()];
+    const delCentro = t => activeCentro === "todos" || t.manual || !t.dest.length ||
+      t.dest.some(x => { const e = EVENTOS.find(ev => ev.id === x.id); return !e || centroOkPanel(e.centro); });
+    return { proximas: unicas.filter(delCentro), atrasadas: tareasAtrasadas().filter(delCentro) };
+  }catch(_){ return { proximas: [], atrasadas: [] }; }
+}
+let NOTIF_HECHA = false;
+async function avisoNotificacion(resumen){
+  if(NOTIF_HECHA || !resumen) return;
+  if(store.get("bib.avisosNotif", "") !== "1" || !("Notification" in window) || Notification.permission !== "granted") return;
+  const hoy = fechaMadridISO();
+  if(store.get("bib.notifDia", "") === hoy) return;
+  NOTIF_HECHA = true;
+  try{
+    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration().catch(() => null);
+    if(reg && reg.showNotification) await reg.showNotification("Biblioteca · Cocina", { body: resumen, icon: "icon-192.png", tag: "biblioteca-hoy" });
+    else new Notification("Biblioteca · Cocina", { body: resumen, icon: "icon-192.png", tag: "biblioteca-hoy" });
+    store.set("bib.notifDia", hoy);
+  }catch(_){ /* algunos navegadores no dejan notificar desde la página: el panel sigue ahí */ }
+}
 function renderHoy(){
   const el = $("hoybar");
+  const hoy = isoMasDias(0), man = isoMasDias(1);
   const provs = DOCS.filter(d => d.cat === "proveedores" && centroVisible(d));
-  const reparte = provs.filter(d => (d.dias||[]).includes(HOY));
-  const pedir = provs.filter(d => (d.dias||[]).includes(MANANA));
-  const prep = [...new Map(PREPARADOS.filter(p => activeCentro === "todos" || p.centro === activeCentro)
+  const reparte = provs.filter(d => (d.dias || []).includes(HOY));
+  const pedir = provs.filter(d => (d.dias || []).includes(MANANA));
+  const prep = [...new Map(PREPARADOS.filter(p => centroOkPanel(p.centro))
     .map(p => [p.provId, DOCS.find(d => d.id === p.provId)]).filter(x => x[1])).values()];
-  const visible = (activeCat === "todas" || activeCat === "proveedores") && !query_.trim() && (reparte.length || pedir.length || prep.length);
+  const evs = EVENTOS.filter(e => (e.fecha === hoy || e.fecha === man) && centroOkPanel(e.centro))
+    .sort((a, b) => (a.fecha + (a.hora || "")).localeCompare(b.fecha + (b.hora || "")));
+  const { proximas, atrasadas } = tareasPanel();
+  const listaPend = LISTA.filter(it => !it.hecho && centroOkPanel(it.c));
+  const listaPorCentro = CENTROS.map(c => ({ c, n: LISTA.filter(it => !it.hecho && (it.c === c.id || it.c === AMBOS)).length })).filter(x => x.n);
+  const alertas = alertasPrecio();
+  const avisos = atrasadas.length + proximas.length + prep.length + pedir.length + alertas.length +
+    evs.filter(e => e.fecha === hoy).length + (listaPend.length ? 1 : 0);
+  const bdg = $("hoyBdg");
+  if(bdg){ bdg.textContent = avisos; bdg.classList.toggle("hidden", !avisos); }
+
+  const visible = !query_.trim();
   el.classList.toggle("hidden", !visible);
   if(!visible){ el.innerHTML = ""; return; }
-  const chip = (d, extra) => `<button class="hp" data-id="${d.id}">${escapeHtml(d.title)}${extra ? `<small>${escapeHtml(extra)}</small>` : ""}</button>`;
+  const chip = (attrs, texto, extra, cls = "") =>
+    `<button class="hp ${cls}" ${attrs}>${escapeHtml(texto)}${extra ? `<small>${escapeHtml(extra)}</small>` : ""}</button>`;
+  const fila = (titulo, chips) => chips.length ? `<div class="hl"><span class="ht">${titulo}</span><div class="hc">${chips.join("")}</div></div>` : "";
+  const evChip = e => chip(`data-ev="${e.id}" data-fecha="${e.fecha}"`,
+    `${e.fecha === hoy ? "Hoy" : "Mañana"}${e.hora ? " " + e.hora : ""} · ${e.cliente}`,
+    `${evTotalPax(e)} pax · ${centroShort(e.centro || CENTRO_FICHAS_ANTIGUAS)}`);
+  const tareaChip = t => chip(`data-prep="1"`, `${t.fecha === hoy ? "Hoy" : "Mañana"} · ${t.n}`, qTarea(t));
+  const notifBtn = ("Notification" in window) && Notification.permission === "default"
+    ? `<button class="linkbtn" id="notifBtn">Activar aviso al abrir la app</button>` : "";
+  const iaTxt = IA_USO === null ? "" :
+    `IA hoy: ${IA_USO}${LECTOR_LIMITE_IA ? " / " + LECTOR_LIMITE_IA : ""} uso(s)`;
+  const secciones =
+    fila("Eventos hoy y mañana", evs.map(evChip)) +
+    fila("Quedó sin hacer", atrasadas.map(t => chip(`data-prep="1"`, t.n, `${diaCorto(t.fecha)} · ${qTarea(t)}`, "alerta"))) +
+    fila("Preparaciones", proximas.map(tareaChip)) +
+    fila("Pedidos preparados sin enviar", prep.map(d => chip(`data-id="${d.id}"`, d.title, ""))) +
+    fila(`Pedir hoy · llega ${DIAS_LARGO[MANANA]}`, pedir.map(d => chip(`data-id="${d.id}"`, d.title, d.horaLimite ? "antes de " + d.horaLimite : ""))) +
+    fila("Reparten hoy", reparte.map(d => chip(`data-id="${d.id}"`, d.title, d.horaLimite ? "límite: " + d.horaLimite : ""))) +
+    fila("Alertas de precios", alertas.map(a => chip(`data-id="${a.d.id}"`, `${a.d.title} · ${a.p.n}`,
+      `${a.p.alerta.antes} → ${a.p.alerta.ahora} (${a.p.alerta.pct > 0 ? "+" : ""}${a.p.alerta.pct} %)`, "alerta"))) +
+    fila("Lista de la compra", listaPend.length
+      ? [chip(`data-lista="1"`, `${listaPend.length} cosa(s) por comprar`, listaPorCentro.map(x => `${x.c.short}: ${x.n}`).join(" · "))] : []);
   el.innerHTML =
-    (prep.length ? `<div class="hl"><span class="ht">Pedidos preparados sin enviar</span><div class="hc">${prep.map(d => chip(d, "")).join("")}</div></div>` : "") +
-    (pedir.length ? `<div class="hl"><span class="ht">Pedir hoy · llega ${DIAS_LARGO[MANANA]}</span><div class="hc">${pedir.map(d => chip(d, d.horaLimite ? "antes de " + d.horaLimite : "")).join("")}</div></div>` : "") +
-    (reparte.length ? `<div class="hl"><span class="ht">Reparten hoy</span><div class="hc">${reparte.map(d => chip(d, "")).join("")}</div></div>` : "");
-  el.querySelectorAll(".hp").forEach(b => b.addEventListener("click", () => openViewer(b.dataset.id)));
+    `<div class="hoy-head"><b>Hoy</b>${avisos ? `<span class="bdg">${avisos}</span>` : ""}<span class="sp"></span>${notifBtn}</div>` +
+    (secciones || `<div class="hoy-vacio">Sin avisos: ni eventos hoy/mañana, ni preparaciones pendientes, ni pedidos por enviar.</div>`) +
+    (iaTxt ? `<div class="hoy-pie"><span>${escapeHtml(iaTxt)}</span></div>` : "");
+  el.querySelectorAll("[data-id]").forEach(b => b.addEventListener("click", () => openViewer(b.dataset.id)));
+  el.querySelectorAll("[data-ev]").forEach(b => b.addEventListener("click", () => {
+    EV.semana = lunesDe(fechaDe(b.dataset.fecha)); EV.vista = "eventos"; abrirEventos();
+  }));
+  el.querySelectorAll("[data-prep]").forEach(b => b.addEventListener("click", () => { EV.vista = "prep"; abrirEventos(); }));
+  el.querySelectorAll("[data-lista]").forEach(b => b.addEventListener("click", abrirLista));
+  const nb = $("notifBtn");
+  if(nb) nb.addEventListener("click", async () => {
+    try{
+      const permiso = await Notification.requestPermission();
+      if(permiso === "granted"){ store.set("bib.avisosNotif", "1"); store.set("bib.notifDia", ""); NOTIF_HECHA = false; toast("Aviso activado: al abrir la app verás el resumen del día"); }
+      else toast("El navegador no ha dado permiso para notificar");
+    }catch(_){ toast("Este navegador no permite notificaciones desde la app"); }
+    renderHoy();
+  });
+  const resumen = [
+    evs.filter(e => e.fecha === hoy).length ? `${evs.filter(e => e.fecha === hoy).length} evento(s) hoy` : "",
+    atrasadas.length ? `${atrasadas.length} preparación(es) atrasada(s)` : "",
+    proximas.length ? `${proximas.length} preparación(es) hoy/mañana` : "",
+    pedir.length ? `pedir hoy a ${pedir.map(d => d.title).join(", ")}` : "",
+    prep.length ? `${prep.length} pedido(s) preparado(s) sin enviar` : "",
+    listaPend.length ? `${listaPend.length} cosa(s) en la lista de la compra` : "",
+  ].filter(Boolean).join(" · ");
+  if(resumen) avisoNotificacion(resumen);
 }
 
 /* ==================== COMPARAPRECIOS (solo lectura) ====================
@@ -4461,6 +4582,8 @@ const racionesBase = r => { const n = parseFloat(String(r.racionesNum || (String
 
 /* ==================== RECETAS: lector (worker) ==================== */
 let LECTOR_IA = null;
+let LECTOR_LIMITE_IA = 0;   // límite diario que anuncia el Worker en /estado (0 = sin anunciar)
+const UMBRAL_ALERTA_PRECIO = 10;   // % de variación que genera alerta de precio (Fase 3)
 async function llamarLector(ruta, body){
   const base = lectorUrl();
   if(!base) throw new AvisoUsuario("Falta la dirección del lector de recetas. Pulsa «Ajustes del lector» y pégala, o usa «Pegando el texto».");
@@ -4478,7 +4601,7 @@ async function comprobarLector(){
   const base = lectorUrl();
   LECTOR_IA = null;
   if(base && navigator.onLine){
-    try{ const r = await fetch(base + "/estado"); const j = await r.json(); LECTOR_IA = !!j.ia; }catch(_){ LECTOR_IA = null; }
+    try{ const r = await fetch(base + "/estado"); const j = await r.json(); LECTOR_IA = !!j.ia; LECTOR_LIMITE_IA = +j.limiteIa || 0; renderHoy(); }catch(_){ LECTOR_IA = null; }
   }
   syncIaBox();
 }
@@ -5743,6 +5866,7 @@ $("cpProvBtn").addEventListener("click", cpImportarProveedores);
 $("histBtn").addEventListener("click", () => abrirHistorial());
 $("ftBtn").addEventListener("click", abrirFotoTabla);
 $("listaBtn").addEventListener("click", abrirLista);
+$("hoyBtn").addEventListener("click", () => { query_ = ""; $("search").value = ""; render(); $("hoybar").scrollIntoView({ behavior:"smooth", block:"start" }); });
 window.addEventListener("hashchange", () => { if(location.hash === "#lista" && auth.currentUser) abrirLista(); });
 $("listaForm").addEventListener("submit", añadirLista);
 $("listaCentro").addEventListener("change", renderLista);

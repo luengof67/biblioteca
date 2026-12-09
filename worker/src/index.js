@@ -19,6 +19,12 @@
 // Solo atiende a cuentas de la lista "permitidos" de Firestore: la app manda el token de la sesión
 // y aquí se comprueba preguntando a Firestore con ese mismo token.
 //
+// Límite de IA por usuario y día (Fase 2): contador en Firestore iaUso/{uid_YYYY-MM-DD}
+// escrito con el token del propio usuario (las reglas solo le dejan tocar su contador
+// y solo incrementarlo de uno en uno). Variable LIMITE_IA_DIA (defecto 60; 0 = sin límite).
+// Si el contador falla, se deja pasar (fail-open): un fallo de contabilidad no debe
+// tumbar el lector; solo bloquea un contador leído correctamente que ya llegó al tope.
+//
 // La IA es opcional. Si añades el secreto ANTHROPIC_API_KEY en Cloudflare, el lector:
 //   · entiende páginas que no traen los datos de receta ordenados,
 //   · interpreta el texto que pegues a mano,
@@ -54,20 +60,21 @@ export default {
     });
     const ruta = new URL(req.url).pathname.replace(/\/+$/, "") || "/";
     try {
-      if (ruta === "/estado" || ruta === "/") return json({ ok: true, ia: !!env.ANTHROPIC_API_KEY });
+      if (ruta === "/estado" || ruta === "/") return json({ ok: true, ia: !!env.ANTHROPIC_API_KEY, limiteIa: limiteIaDia(env) });
       if (req.method !== "POST") return json({ error: "Método no permitido" }, 405);
       const body = await req.json().catch(() => ({}));
-      const rol = await comprobarUsuario(req);
+      const usuario = await comprobarUsuario(req);
+      const rol = usuario.rol;
       // Fase 1: una cuenta de solo lectura no gasta IA. Sin campo rol = editor (compatibilidad).
       // /extraer sin IA (ia:"nunca") sigue permitido: solo lee la página.
       const usaIa = ruta !== "/extraer" || body.ia !== "nunca";
       if (rol === "lectura" && usaIa)
         return json({ error: "Tu cuenta es de solo lectura y no puede usar el lector con IA." }, 403);
-      if (ruta === "/extraer") return json(await extraer(body, env));
-      if (ruta === "/texto") return json(await desdeTexto(body, env));
-      if (ruta === "/tabla") return json(await tablaDesdeFoto(body, env));
-      if (ruta === "/compra") return json(await compraDesdeFoto(body, env));
-      if (ruta === "/menu") return json(await menuDesdeArchivo(body, env, testigoDe(req)));
+      if (ruta === "/extraer") return json(await extraer(body, env, usuario));
+      if (ruta === "/texto") return json(await desdeTexto(body, env, usuario));
+      if (ruta === "/tabla") return json(await tablaDesdeFoto(body, env, usuario));
+      if (ruta === "/compra") return json(await compraDesdeFoto(body, env, usuario));
+      if (ruta === "/menu") return json(await menuDesdeArchivo(body, env, usuario));
       return json({ error: "No encontrado" }, 404);
     } catch (e) {
       const status = e instanceof Aviso ? e.status : 500;
@@ -95,7 +102,7 @@ async function comprobarUsuario(req) {
   const token = testigoDe(req);
   if (!token) throw new Aviso("Falta la sesión. Vuelve a entrar en la Biblioteca.", 401);
   const hit = CACHE_ACCESO.get(token);
-  if (hit && hit.caduca > Date.now()) return hit.rol;
+  if (hit && hit.caduca > Date.now()) return { rol: hit.rol, uid: hit.uid, token };
 
   let p;
   try { p = JSON.parse(atobUrl(token.split(".")[1])); } catch { throw new Aviso("Sesión no válida.", 401); }
@@ -115,8 +122,8 @@ async function comprobarUsuario(req) {
       if (["admin", "editor", "lectura"].includes(v)) rol = v;
     } catch { /* si no se puede leer el rol, se sigue como editor */ }
     if (CACHE_ACCESO.size > 200) CACHE_ACCESO.clear();
-    CACHE_ACCESO.set(token, { caduca: Math.min(p.exp * 1000, Date.now() + 10 * 60 * 1000), rol });
-    return rol;
+    CACHE_ACCESO.set(token, { caduca: Math.min(p.exp * 1000, Date.now() + 10 * 60 * 1000), rol, uid: p.sub });
+    return { rol, uid: p.sub, token };
   }
   if (r.status === 401) throw new Aviso("La sesión ha caducado. Vuelve a entrar.", 401);
   throw new Aviso("Esta cuenta no está autorizada.", 403);
@@ -127,8 +134,51 @@ function atobUrl(s) {
   return decodeURIComponent(escape(atob(s)));
 }
 
+/* ==================== LÍMITE DIARIO DE IA ==================== */
+function limiteIaDia(env){
+  const n = parseInt(env && env.LIMITE_IA_DIA, 10);
+  return Number.isFinite(n) && n >= 0 ? n : 60;
+}
+const fechaMadrid = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+// Cuenta un uso de IA del usuario. Lanza 429 si ya llegó al tope de hoy.
+// Fail-open ante cualquier fallo de red/reglas: se registra y se deja pasar.
+async function registrarUsoIa(env, usuario){
+  const limite = limiteIaDia(env);
+  if(!limite || !usuario || !usuario.uid || !usuario.token) return;
+  const fecha = fechaMadrid();
+  const id = `${usuario.uid}_${fecha}`;
+  const base = `https://firestore.googleapis.com/v1/projects/${PROYECTO}/databases/(default)/documents/iaUso/${encodeURIComponent(id)}`;
+  const cab = { Authorization: `Bearer ${usuario.token}` };
+  let n = 0;
+  try{
+    const r = await fetch(base, { headers: cab });
+    if(r.status === 200){
+      const doc = await r.json();
+      n = parseInt(doc && doc.fields && doc.fields.n && doc.fields.n.integerValue, 10) || 0;
+    }else if(r.status !== 404){
+      console.warn("iaUso: lectura no válida", r.status);
+      return;   // fail-open
+    }
+  }catch(e){ console.warn("iaUso: no se pudo leer el contador", e); return; }
+  if(n >= limite)
+    throw new Aviso(`Has llegado al límite de IA de hoy (${limite} usos). Mañana se renueva; mientras tanto puedes pegar el texto y ordenarlo sin IA.`, 429);
+  try{
+    const r = await fetch(base + "?updateMask.fieldPaths=uid&updateMask.fieldPaths=fecha&updateMask.fieldPaths=n&updateMask.fieldPaths=actualizado", {
+      method: "PATCH",
+      headers: { ...cab, "Content-Type": "application/json" },
+      body: JSON.stringify({ fields: {
+        uid: { stringValue: usuario.uid },
+        fecha: { stringValue: fecha },
+        n: { integerValue: String(n + 1) },
+        actualizado: { timestampValue: new Date().toISOString() },
+      } }),
+    });
+    if(!r.ok) console.warn("iaUso: no se pudo guardar el contador", r.status);   // fail-open
+  }catch(e){ console.warn("iaUso: no se pudo guardar el contador", e); }
+}
+
 /* ==================== LEER UNA PÁGINA ==================== */
-async function extraer({ url, ia = "auto" } = {}, env) {
+async function extraer({ url, ia = "auto" } = {}, env, usuario) {
   const destino = validarUrl(url);
   const html = await descargar(destino);
   const meta = leerMeta(html, destino);
@@ -143,7 +193,7 @@ async function extraer({ url, ia = "auto" } = {}, env) {
     const enEspanol = esEspanol(meta.idioma, receta);
     if (hayIa && (ia === "siempre" || !enEspanol)) {
       try {
-        receta = { ...receta, ...(await conIA(env, JSON.stringify(compacta(receta)), "estructurada")) };
+        receta = { ...receta, ...(await conIA(env, JSON.stringify(compacta(receta)), "estructurada", usuario)) };
         metodo = "datos+ia";
       } catch (e) { aviso = "No se pudo repasar con IA; se muestra tal cual viene en la web."; }
     } else if (!enEspanol) {
@@ -154,7 +204,7 @@ async function extraer({ url, ia = "auto" } = {}, env) {
 
   const texto = htmlATexto(html);
   if (hayIa) {
-    const r = await conIA(env, `Título de la página: ${meta.titulo}\n\n${texto.slice(0, MAX_TEXTO_IA)}`, "texto");
+    const r = await conIA(env, `Título de la página: ${meta.titulo}\n\n${texto.slice(0, MAX_TEXTO_IA)}`, "texto", usuario);
     receta = { ...r, url: destino.href, sitio: meta.sitio, imagen: meta.imagen, autor: "" };
     return { receta, metodo: "ia", aviso: "La web no traía los datos ordenados: la ha interpretado la IA. Repásala.", meta };
   }
@@ -162,11 +212,11 @@ async function extraer({ url, ia = "auto" } = {}, env) {
   return { receta: null, texto: texto.slice(0, 40000), meta };
 }
 
-async function desdeTexto({ texto } = {}, env) {
+async function desdeTexto({ texto } = {}, env, usuario) {
   if (!env.ANTHROPIC_API_KEY) throw new Aviso("La IA no está configurada en el lector.", 400);
   texto = String(texto || "").trim();
   if (texto.length < 30) throw new Aviso("Pega el texto completo de la receta.");
-  return { receta: await conIA(env, texto.slice(0, MAX_TEXTO_IA), "texto"), metodo: "ia" };
+  return { receta: await conIA(env, texto.slice(0, MAX_TEXTO_IA), "texto", usuario), metodo: "ia" };
 }
 
 function validarUrl(raw) {
@@ -487,7 +537,8 @@ Normas:
 - Si el texto no contiene una receta, responde {"error":"no es una receta"}.`;
 }
 
-async function conIA(env, contenido, modo) {
+async function conIA(env, contenido, modo, usuario) {
+  await registrarUsoIa(env, usuario);
   let res;
   try {
     res = await fetch("https://api.anthropic.com/v1/messages", {
@@ -501,7 +552,7 @@ async function conIA(env, contenido, modo) {
       }),
       signal: AbortSignal.timeout(60000),
     });
-  } catch { throw new Aviso("La IA no ha respondido a tiempo. Prueba otra vez.", 504); }
+  } catch (e) { if (e instanceof Aviso) throw e; throw new Aviso("La IA no ha respondido a tiempo. Prueba otra vez.", 504); }
   if (res.status === 401) throw new Aviso("La clave de la IA no es válida. Revísala en Cloudflare.", 502);
   if (res.status === 429 || res.status === 529) throw new Aviso("La IA está saturada. Prueba en un minuto.", 503);
   if (!res.ok) throw new Aviso(`La IA ha devuelto un error (${res.status}).`, 502);
@@ -529,7 +580,7 @@ async function conIA(env, contenido, modo) {
 const MAX_IMAGEN = 5 * 1024 * 1024;   // base64 ya reducido en el navegador
 const TIPOS_IMAGEN = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
-async function tablaDesdeFoto({ imagen, tipo } = {}, env) {
+async function tablaDesdeFoto({ imagen, tipo } = {}, env, usuario) {
   if (!env.ANTHROPIC_API_KEY) throw new Aviso("Para leer fotos hace falta activar la IA del lector (secreto ANTHROPIC_API_KEY en Cloudflare).");
   const datos = String(imagen || "").replace(/^data:[^,]*,/, "");
   if (!datos) throw new Aviso("Falta la foto.");
@@ -561,6 +612,7 @@ Normas:
 
   let res;
   try {
+    await registrarUsoIa(env, usuario);
     res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
@@ -575,7 +627,7 @@ Normas:
       }),
       signal: AbortSignal.timeout(90000),
     });
-  } catch { throw new Aviso("La IA no ha respondido a tiempo. Prueba otra vez.", 504); }
+  } catch (e) { if (e instanceof Aviso) throw e; throw new Aviso("La IA no ha respondido a tiempo. Prueba otra vez.", 504); }
   if (res.status === 401) throw new Aviso("La clave de la IA no es válida. Revísala en Cloudflare.", 502);
   if (res.status === 429 || res.status === 529) throw new Aviso("La IA está saturada. Prueba en un minuto.", 503);
   if (!res.ok) throw new Aviso(`La IA ha devuelto un error (${res.status}).`, 502);
@@ -612,7 +664,8 @@ function normalizarDocumento(o) {
 /* ==================== MENÚ DE UN EVENTO (PDF o foto de la Biblioteca) ==================== */
 const MAX_ARCHIVO_MENU = 20 * 1024 * 1024;
 
-async function menuDesdeArchivo({ ruta, tipo } = {}, env, token) {
+async function menuDesdeArchivo({ ruta, tipo } = {}, env, usuario) {
+  const token = usuario && usuario.token;
   if (!env.ANTHROPIC_API_KEY) throw new Aviso("Para leer menús hace falta activar la IA del lector (secreto ANTHROPIC_API_KEY en Cloudflare).");
   ruta = String(ruta || "");
   if (!/^archivos\/[^/]+$/.test(ruta)) throw new Aviso("Esa ficha no tiene un archivo que se pueda leer.");
@@ -652,6 +705,7 @@ Normas:
 
   let res;
   try {
+    await registrarUsoIa(env, usuario);
     res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
@@ -663,7 +717,7 @@ Normas:
       }),
       signal: AbortSignal.timeout(90000),
     });
-  } catch { throw new Aviso("La IA no ha respondido a tiempo. Prueba otra vez.", 504); }
+  } catch (e) { if (e instanceof Aviso) throw e; throw new Aviso("La IA no ha respondido a tiempo. Prueba otra vez.", 504); }
   if (res.status === 401) throw new Aviso("La clave de la IA no es válida. Revísala en Cloudflare.", 502);
   if (res.status === 429 || res.status === 529) throw new Aviso("La IA está saturada. Prueba en un minuto.", 503);
   if (!res.ok) throw new Aviso(`La IA ha devuelto un error (${res.status}).`, 502);
@@ -689,7 +743,7 @@ function base64(bytes) {
 
 
 /* ==================== HOJA DE LA COMPRA (a mano) → LISTA ==================== */
-async function compraDesdeFoto({ imagen, tipo, proveedores } = {}, env) {
+async function compraDesdeFoto({ imagen, tipo, proveedores } = {}, env, usuario) {
   if (!env.ANTHROPIC_API_KEY) throw new Aviso("Para leer fotos hace falta activar la IA del lector (secreto ANTHROPIC_API_KEY en Cloudflare).");
   const datos = String(imagen || "").replace(/^data:[^,]*,/, "");
   if (!datos) throw new Aviso("Falta la foto.");
@@ -727,6 +781,7 @@ ${conocidos.length ? `- Proveedores conocidos: ${conocidos.join(" | ")}. Si lo e
   const pedir = async () => {
     let res;
     try {
+      await registrarUsoIa(env, usuario);
       res = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
@@ -743,7 +798,7 @@ ${conocidos.length ? `- Proveedores conocidos: ${conocidos.join(" | ")}. Si lo e
         }),
         signal: AbortSignal.timeout(90000),
       });
-    } catch { throw new Aviso("La IA no ha respondido a tiempo. Prueba otra vez.", 504); }
+    } catch (e) { if (e instanceof Aviso) throw e; throw new Aviso("La IA no ha respondido a tiempo. Prueba otra vez.", 504); }
     if (res.status === 401) throw new Aviso("La clave de la IA no es válida. Revísala en Cloudflare.", 502);
     if (res.status === 429 || res.status === 529) throw new Aviso("La IA está saturada. Prueba en un minuto.", 503);
     if (!res.ok) throw new Aviso(`La IA ha devuelto un error (${res.status}).`, 502);

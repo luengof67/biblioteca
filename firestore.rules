@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Biblioteca · reglas de Firestore (Fase 1: roles, centros y papelera)
+// Biblioteca · reglas de Firestore (Fase 1: roles, centros y papelera · Fase 2: contador IA)
 // Solo pueden entrar las cuentas con documento en "permitidos" cuyo ID sea su UID.
 // Ese documento puede llevar:
 //   rol:     "admin" | "editor" | "lectura"   (sin rol = editor, compatibilidad)
@@ -178,6 +178,26 @@ service cloud.firestore {
       allow read: if permitido();
       allow create, update: if puedeEditar() && prepTareaValida(request.resource.data);
       allow delete: if puedeEditar();
+    }
+
+    // Contador diario de IA (Fase 2): cada cuenta solo lee/escribe el suyo,
+    // con ID uid_YYYY-MM-DD, y solo puede incrementarlo de uno en uno
+    // (no puede reiniciarlo ni borrarlo). Lo escribe el Worker con su token.
+    function iaUsoValido(id, d) {
+      return d.uid == request.auth.uid
+        && d.fecha is string && d.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && id == request.auth.uid + '_' + d.fecha
+        && d.n is int && d.n >= 1 && d.n <= 10000
+        && (!('actualizado' in d) || d.actualizado is timestamp);
+    }
+    match /iaUso/{id} {
+      allow read: if permitido() && resource.data.uid == request.auth.uid;
+      allow create: if permitido() && iaUsoValido(id, request.resource.data)
+        && request.resource.data.n == 1;
+      allow update: if permitido() && iaUsoValido(id, request.resource.data)
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.n == resource.data.n + 1;
+      allow delete: if false;
     }
 
     // Todo lo demás, cerrado.
