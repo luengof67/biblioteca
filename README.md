@@ -84,6 +84,17 @@ funciones puras en `public/js/util.js` con tests `node:test` en `tests/`
 JSON, reglas y tests sin desplegar nada. En local: `npm run check` y
 `npm test`. Detalle en `docs/fase-4.md`.
 
+## Comprobación de recepción de pedidos
+
+En **Pedidos hechos**, cada pedido se puede comprobar contra lo que llega:
+a mano o con **foto del albarán** (Worker `POST /albaran`, cuenta en el límite
+diario de IA). Marca OK/falta/sobra/no llegó por línea y avisa si el precio
+del albarán difiere del pedido; el estado (*sin comprobar / completo / con
+incidencias*) se ve en el historial y en el panel Hoy, y con faltas se puede
+copiar o enviar por WhatsApp una reclamación ya compuesta. Se guarda en
+`pedidos/{id}.recepcion` y se puede corregir reabriéndola. Detalle en
+`docs/recepcion-pedidos.md`.
+
 ## Despliegue
 
 Todo se despliega solo al hacer push a `main` (GitHub Actions):
