@@ -1,0 +1,17 @@
+name: Diagnóstico del lector
+on:
+  push:
+    branches: [diagnostico-lector]
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probar el lector
+        run: |
+          U=https://biblioteca-recetas.luengof67.workers.dev
+          echo "== /estado"; curl -s -m 30 -D - $U/estado; echo
+          echo "== preflight desde la web"; curl -s -m 30 -o /dev/null -D - -X OPTIONS -H "Origin: https://biblioteca-cocina.web.app" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: authorization,content-type" $U/compra
+          echo "== preflight desde la APK"; curl -s -m 30 -o /dev/null -D - -X OPTIONS -H "Origin: https://localhost" -H "Access-Control-Request-Method: POST" $U/compra
+          echo "== POST /compra sin sesión"; curl -s -m 30 -D - -X POST -H "Origin: https://biblioteca-cocina.web.app" -H "Content-Type: application/json" -d '{}' $U/compra; echo
+          echo "== POST /compra con 1,5 MB sin sesión"; head -c 1100000 /dev/urandom | base64 -w0 > img.txt; printf '{"imagen":"data:image/jpeg;base64,%s","tipo":"image/jpeg"}' "$(cat img.txt)" > body.json; ls -l body.json
+          curl -s -m 60 -D - -X POST -H "Origin: https://biblioteca-cocina.web.app" -H "Content-Type: application/json" -H "Authorization: Bearer x.eyJhdWQiOiJiaWJsaW90ZWNhLWNvY2luYSIsInN1YiI6InBydWViYSIsImV4cCI6OTk5OTk5OTk5OX0.x" --data-binary @body.json $U/compra; echo
