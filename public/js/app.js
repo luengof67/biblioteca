@@ -1428,7 +1428,7 @@ async function listaDesdeFoto(files, añadir = false){
                         $("lfLeyendo").textContent = t; $("lfEstado").textContent = añadir ? t : ""; };
   aviso();
   const leer = async f => {
-    try{ return await llamarLector("/compra", { imagen: await reducirFoto(f), tipo:"image/jpeg", proveedores: provFichas().map(d => d.title).slice(0, 200) }); }
+    try{ return await llamarLector("/compra", { imagen: await reducirFoto(f, 1600), tipo:"image/jpeg", proveedores: provFichas().map(d => d.title).slice(0, 200) }); }
     catch(e){ return { error: e instanceof AvisoUsuario ? e.message : "no se pudo leer la foto." }; }
     finally{ listas++; aviso(); }
   };
@@ -3366,13 +3366,27 @@ async function llamarLector(ruta, body){
   if(!base) throw new AvisoUsuario("Falta la dirección del lector de recetas. Pulsa «Ajustes del lector» y pégala, o usa «Pegando el texto».");
   if(!navigator.onLine) throw new AvisoUsuario("Sin conexión no se pueden leer páginas. Usa «Pegando el texto» o espera a tener red.");
   const token = await auth.currentUser.getIdToken();
+  const pedir = () => fetch(base + ruta, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:`Bearer ${token}` }, body: JSON.stringify(body) });
   let res;
-  try{
-    res = await fetch(base + ruta, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:`Bearer ${token}` }, body: JSON.stringify(body) });
-  }catch(_){ throw new AvisoUsuario("No se pudo contactar con el lector de recetas. Revisa la conexión o su dirección en «Ajustes del lector»."); }
+  try{ res = await pedir(); }
+  catch(_){
+    // ¿Se llega al lector desde esta red? Si sí, la conexión se cortó a mitad: se reintenta una vez.
+    if(!(await lectorAlcanzable(base)))
+      throw new AvisoUsuario(navigator.onLine
+        ? "Desde esta red no se llega al lector (dirección …workers.dev). Si estás en la wifi del hotel, puede que la bloquee: prueba con datos móviles."
+        : "Sin conexión no se puede usar el lector. Espera a tener red.");
+    try{ res = await pedir(); }
+    catch(_){ throw new AvisoUsuario("Se cortó la conexión mientras el lector trabajaba. Vuelve a intentarlo con mejor cobertura."); }
+  }
   const data = await res.json().catch(()=>({}));
   if(!res.ok) throw new AvisoUsuario(data.error || `El lector ha fallado (error ${res.status}).`);
   return data;
+}
+async function lectorAlcanzable(base){
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 10000);
+  try{ const r = await fetch(base + "/estado", { signal: ac.signal, cache: "no-store" }); return r.ok; }
+  catch(_){ return false; }
+  finally{ clearTimeout(t); }
 }
 async function comprobarLector(){
   const base = lectorUrl();
