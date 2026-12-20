@@ -214,6 +214,19 @@ export function mensajeReclamacion({ prov = "", contacto = "", centro = "", fech
   return `${saludo} ${cab}\n\n${detalle.join("\n")}\n\n¿Me lo puedes revisar, por favor? Gracias.`;
 }
 
+/* ---- Centro destacado en WhatsApp ----
+   WhatsApp no admite colores: el nombre del centro va en negrita (*…*), en
+   mayúsculas y con un círculo rojo delante, para no confundir Guadiana y Cumbria.
+   Solo se marca la primera vez que aparece y no se marca dos veces. */
+export function marcarCentroWa(txt, centro){
+  txt = String(txt ?? ""); centro = String(centro ?? "").trim();
+  if(!centro) return txt;
+  const marca = `🔴 *${centro.toLocaleUpperCase("es-ES")}*`;
+  if(txt.includes(marca)) return txt;
+  const i = txt.indexOf(centro);
+  return i < 0 ? txt : txt.slice(0, i) + marca + txt.slice(i + centro.length);
+}
+
 /* ---- Recepción única: paquete común v1 de albarán ----
    Otra app (ComparaPrecios/TRAZA/…) ya leyó el albarán una vez y lo exporta
    como JSON; aquí se coteja contra el pedido SIN volver a leerlo con IA.
