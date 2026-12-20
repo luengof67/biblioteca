@@ -12,7 +12,8 @@ import { escapeHtml, norm, waNumber, CAMPOS_FECHA, COLECCIONES_COPIA, validarCop
          numES, importeLinea, eur, euros, precioNum, variacion, varHtml, alertaPrecio, numTxt,
          numero, fmtNum, partirCantidad, UMBRAL_ALERTA_PRECIO,
          cantidadNum, estadoLineaRecepcion, precioDifiere, lineasRecepcionDePedido,
-         resumenRecepcion, mensajeReclamacion } from "./util.js";
+         resumenRecepcion, mensajeReclamacion,
+         validarPaqueteRecepcion, cotejarPaqueteRecepcion } from "./util.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDLe7TRJQFFxfTAvHwhqwrhcgK6JQaHhvA",
@@ -2413,7 +2414,7 @@ function recBadgeHtml(p){
     ? `<span class="rec-badge completo">Recibido completo</span>`
     : `<span class="rec-badge incidencias">Con incidencias</span>`;
 }
-let REC = null;   // { p, lineas:[{producto,pedida,precio,recibida,manual,precioAlbaran,leida}] }
+let REC = null;   // { p, paquete?, lineas:[{producto,pedida,precio,recibida,manual,precioAlbaran,leida,lote?,caducidad?}] }
 function abrirRecepcion(id){
   const p = PEDIDOS.find(x => x.id === id); if(!p) return;
   const previas = (p.recepcion && p.recepcion.lineas) || null;
@@ -2423,10 +2424,21 @@ function abrirRecepcion(id){
   const lineas = previas
     ? previas.map((l, i) => ({ producto:l.producto || "", pedida:l.pedida || "",
         precio:(base[i] && base[i].producto === l.producto) ? base[i].precio : (l.precio || ""),
-        recibida:l.recibida || "", manual:l.estado || "ok", precioAlbaran:l.precioAlbaran || "", leida:false }))
+        recibida:l.recibida || "", manual:l.estado || "ok", precioAlbaran:l.precioAlbaran || "", leida:false,
+        ...(l.origenLinea ? { origenLinea:l.origenLinea } : {}),
+        ...(l.lote ? { lote:l.lote } : {}), ...(l.caducidad ? { caducidad:l.caducidad } : {}),
+        ...(l.importeAlbaran != null ? { importeAlbaran:l.importeAlbaran } : {}) }))
     : base.map(l => ({ ...l, recibida: cantidadNum(l.pedida) ? l.pedida : "",
         manual:"ok", precioAlbaran:"", leida:false }));
-  REC = { p, lineas };
+  REC = { p, lineas,
+    // Si la recepción guardada vino de un paquete, se conserva su referencia
+    // al corregirla y volver a guardar (campos aditivos, ver recepcion-unica).
+    paquete: (p.recepcion && p.recepcion.origen === "paquete")
+      ? { paqueteId:p.recepcion.paqueteId || "", numeroAlbaran:p.recepcion.numeroAlbaran || "",
+          fechaAlbaran:p.recepcion.fechaAlbaran || "", proveedorPaquete:p.recepcion.proveedorPaquete || "",
+          totalBase:p.recepcion.totalBase ?? null, iva:p.recepcion.iva ?? null,
+          total:p.recepcion.total ?? null }
+      : null };
   $("recTitle").textContent = `Recepción · ${p.prov}`;
   $("recInfo").innerHTML = `${escapeHtml(centroName(p.centro))}${p.entrega ? ` · entrega ${escapeHtml(p.entrega)}` : ""}` +
     (p.recepcion ? ` · comprobada${p.recepcion.por ? ` por ${escapeHtml(p.recepcion.por)}` : ""}: puedes corregirla y volver a guardar.` : "") +
@@ -2435,6 +2447,7 @@ function abrirRecepcion(id){
   $("recNotas").disabled = !puedeEditar();
   $("recGuardar").classList.toggle("hidden", !puedeEditar());
   $("recFotoFile").disabled = !puedeEditar();
+  $("recPaqueteFile").disabled = !puedeEditar();
   recEstado("", "");
   pintarRecepcion();
   show("recOverlay");
@@ -2452,7 +2465,10 @@ function recLineasFinales(){
   return REC.lineas.map(l => ({ producto:l.producto, pedida:l.pedida, precio:l.precio,
     recibida:l.recibida.trim(), estado:recEstadoLinea(l),
     precioAlbaran:l.precioAlbaran.trim(),
-    precioDifiere: precioDifiere(l.precio, l.precioAlbaran) }));
+    precioDifiere: precioDifiere(l.precio, l.precioAlbaran),
+    ...(l.origenLinea ? { origenLinea:l.origenLinea } : {}),
+    ...(l.lote ? { lote:l.lote } : {}), ...(l.caducidad ? { caducidad:l.caducidad } : {}),
+    ...(l.importeAlbaran != null ? { importeAlbaran:l.importeAlbaran } : {}) }));
 }
 function pintarRecepcion(){
   const editable = puedeEditar();
@@ -2462,7 +2478,7 @@ function pintarRecepcion(){
     const dif = precioDifiere(l.precio, l.precioAlbaran);
     return `<div class="rec-row${l.leida ? " leida" : ""}" data-i="${i}">
       <div><div>${escapeHtml(l.producto)}</div>
-        <div class="sub">Pedido: ${escapeHtml(l.pedida || "—")}${l.precio ? ` · ${escapeHtml(l.precio)}` : ""}${l.leida ? " · leído del albarán, revísalo" : ""}</div></div>
+        <div class="sub">Pedido: ${escapeHtml(l.pedida || "—")}${l.precio ? ` · ${escapeHtml(l.precio)}` : ""}${l.leida ? (l.origenLinea === "paquete" ? " · del paquete, revísalo" : " · leído del albarán, revísalo") : ""}${l.lote ? ` · lote ${escapeHtml(l.lote)}` : ""}${l.caducidad ? ` · caduca ${escapeHtml(l.caducidad)}` : ""}${l.importeAlbaran != null ? ` · importe ${eur(l.importeAlbaran)}` : ""}${l.preciosVarios ? " · varios precios en el paquete, precio medio" : ""}</div></div>
       <input data-recibida="${i}" value="${escapeHtml(l.recibida)}" placeholder="Recibido"
         aria-label="Cantidad recibida de ${escapeHtml(l.producto)}" ${editable ? "" : "disabled"}>
       ${auto
@@ -2521,8 +2537,21 @@ async function guardarRecepcion(){
     fecha: new Date().toISOString(), por: miEmail(), estado: r.estado,
     lineas: lineas.map(l => ({ producto:l.producto, pedida:l.pedida, recibida:l.recibida,
       estado:l.estado, ...(l.precio ? { precio:l.precio } : {}),
-      ...(l.precioAlbaran ? { precioAlbaran:l.precioAlbaran } : {}) })),
+      ...(l.precioAlbaran ? { precioAlbaran:l.precioAlbaran } : {}),
+      ...(l.origenLinea ? { origenLinea:l.origenLinea } : {}),
+      ...(l.lote ? { lote:l.lote } : {}), ...(l.caducidad ? { caducidad:l.caducidad } : {}),
+      ...(l.importeAlbaran != null ? { importeAlbaran:l.importeAlbaran } : {}) })),
     notas: $("recNotas").value.trim(),
+    // Referencia al paquete importado (aditivo: las versiones anteriores y
+    // las reglas actuales lo ignoran/admiten; sin paquete no se escribe).
+    ...(REC.paquete ? { origen:"paquete",
+      ...(REC.paquete.paqueteId ? { paqueteId:REC.paquete.paqueteId } : {}),
+      ...(REC.paquete.numeroAlbaran ? { numeroAlbaran:REC.paquete.numeroAlbaran } : {}),
+      ...(REC.paquete.fechaAlbaran ? { fechaAlbaran:REC.paquete.fechaAlbaran } : {}),
+      ...(REC.paquete.proveedorPaquete ? { proveedorPaquete:REC.paquete.proveedorPaquete } : {}),
+      ...(REC.paquete.totalBase != null ? { totalBase:REC.paquete.totalBase } : {}),
+      ...(REC.paquete.iva != null ? { iva:REC.paquete.iva } : {}),
+      ...(REC.paquete.total != null ? { total:REC.paquete.total } : {}) } : {}),
   };
   const btn = $("recGuardar"); btn.disabled = true;
   try{
@@ -2542,6 +2571,8 @@ async function albaranDesdeFoto(file){
       imagen: await reducirFoto(file), tipo: "image/jpeg",
       lineas: REC.lineas.map(l => ({ producto:l.producto, cantidad:l.pedida })),
     });
+    REC.paquete = null;
+    for(const l of REC.lineas){ delete l.origenLinea; delete l.lote; delete l.caducidad; delete l.importeAlbaran; delete l.preciosVarios; }
     let casadas = 0; const extras = [];
     for(const l of (r.lineas || [])){
       let i = (Number.isInteger(l.indice) && REC.lineas[l.indice]) ? l.indice : -1;
@@ -2565,6 +2596,33 @@ async function albaranDesdeFoto(file){
   }catch(e){
     recEstado("err", (e instanceof AvisoUsuario ? e.message : "No se pudo leer el albarán.") +
       " Puedes comprobar la recepción a mano.");
+  }
+}
+
+/* Paquete común v1 (recepción única): el albarán ya lo leyó otra app; aquí
+   solo se coteja contra el pedido, sin IA y sin enviar nada. Si el centro o
+   el proveedor no coinciden, no se aplica nada. Jose revisa y guarda. */
+async function paqueteDesdeArchivo(file){
+  if(!REC || !file || !puedeEditar()) return;
+  try{
+    if(file.size > 1024 * 1024) throw new Error("El archivo del paquete es demasiado grande (máx. 1 MB).");
+    let datos;
+    try{ datos = JSON.parse(await file.text()); }
+    catch(_){ throw new Error("El archivo no es un JSON válido."); }
+    const paquete = validarPaqueteRecepcion(datos);
+    const r = cotejarPaqueteRecepcion(REC.p, paquete);
+    REC.lineas = r.lineas;
+    REC.paquete = r.meta;
+    pintarRecepcion();
+    const cab = `Paquete cotejado${r.meta.numeroAlbaran ? ` (albarán ${r.meta.numeroAlbaran})` : ""}: ` +
+      `${r.casadas} línea(s) casadas con el pedido` +
+      (r.extras ? ` y ${r.extras} no pedida(s), añadidas al final como sobra` : "") +
+      ". Revisa cantidades y precios antes de guardar: no se ha guardado nada todavía.";
+    recEstado(r.avisos.length ? "warn" : "info",
+      r.avisos.length ? `${cab} Avisos: ${r.avisos.join(" ")}` : cab);
+  }catch(e){
+    recEstado("err", (e && e.message ? e.message : "No se pudo importar el paquete.") +
+      " Puedes comprobar la recepción a mano o con la foto del albarán.");
   }
 }
 
@@ -4698,6 +4756,7 @@ $("ftSave").addEventListener("click", ftGuardar);
 $("ftDocTitle").addEventListener("input", e => { if(FT && FT.doc) FT.doc.titulo = e.target.value; });
 $("recGuardar").addEventListener("click", guardarRecepcion);
 $("recFotoFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; albaranDesdeFoto(f); });
+$("recPaqueteFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; paqueteDesdeArchivo(f); });
 $("recCopiar").addEventListener("click", () => {
   navigator.clipboard.writeText(recMensaje()).then(() => toast("Reclamación copiada"))
     .catch(() => toast("No se pudo copiar la reclamación"));

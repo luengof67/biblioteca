@@ -3,7 +3,7 @@ name: Comprobaciones
 # Solo comprueba: no despliega nada. Los despliegues siguen en sus workflows.
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, 'prueba/**' ]
   pull_request:
 
 permissions:
