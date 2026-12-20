@@ -7,13 +7,13 @@ import { readFileSync, existsSync } from "node:fs";
 let fallos = 0;
 const ok = (cond, msg) => { console.log((cond ? "✓ " : "✗ ") + msg); if (!cond) fallos++; };
 
-for (const f of ["public/js/app.js", "public/js/util.js", "public/sw.js", "worker/src/index.js", "windows/main.js", "windows/preload.js"]) {
+for (const f of ["public/js/app.js", "public/js/util.js", "public/sw.js", "worker/src/index.js", "functions/index.js", "functions/lector-core.mjs", "windows/main.js", "windows/preload.js"]) {
   try { execFileSync(process.execPath, ["--check", f], { stdio: "pipe" }); ok(true, `sintaxis ${f}`); }
   catch (e) { ok(false, `sintaxis ${f}\n${e.stderr}`); }
 }
 
 for (const f of ["package.json", "firebase.json", "capacitor.config.json", "cors.json",
-                 "public/manifest.webmanifest", "public/js/package.json", "worker/package.json", "windows/package.json"]) {
+                 "public/manifest.webmanifest", "public/js/package.json", "worker/package.json", "functions/package.json", "windows/package.json"]) {
   try { JSON.parse(readFileSync(f, "utf8")); ok(true, `JSON ${f}`); }
   catch (e) { ok(false, `JSON ${f}: ${e.message}`); }
 }

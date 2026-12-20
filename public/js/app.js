@@ -3226,9 +3226,18 @@ function openForm(id=null){
 }
 
 /* ==================== RECETAS: configuración ==================== */
-// Dirección del lector de recetas (worker de Cloudflare). Si la dejas vacía, se usa la de «Ajustes del lector».
-const LECTOR_DEFECTO = "https://biblioteca-recetas.luengof67.workers.dev";
-const lectorUrl = () => (store.get("bib.lector","") || LECTOR_DEFECTO).trim().replace(/\/+$/,"");
+// Dirección del lector de recetas: Firebase Functions detrás de la propia web
+// (las operadoras cortan …workers.dev durante los partidos). El Worker de
+// Cloudflare queda de reserva: solo se usa si /estado no responde en Firebase
+// antes de enviar nada, para no gastar una lectura de IA dos veces.
+const LECTOR_DEFECTO = "https://biblioteca-cocina.web.app/lector";
+const LECTOR_RESERVA = "https://biblioteca-recetas.luengof67.workers.dev";
+// Una dirección guardada de la época workers.dev se sustituye por la nueva;
+// una personalizada distinta se respeta.
+const lectorUrl = () => {
+  const guardada = (store.get("bib.lector","") || "").trim().replace(/\/+$/,"");
+  return !guardada || /\.workers\.dev$/i.test(guardada) ? LECTOR_DEFECTO : guardada;
+};
 
 // Tipos de receta. El "id" se guarda en cada ficha: no lo cambies. El "name" sí.
 const SUBCATS = [
@@ -3420,25 +3429,37 @@ const racionesBase = r => { const n = parseFloat(String(r.racionesNum || (String
 let LECTOR_IA = null;
 let LECTOR_LIMITE_IA = 0;   // límite diario que anuncia el Worker en /estado (0 = sin anunciar)
 async function llamarLector(ruta, body){
-  const base = lectorUrl();
-  if(!base) throw new AvisoUsuario("Falta la dirección del lector de recetas. Pulsa «Ajustes del lector» y pégala, o usa «Pegando el texto».");
   if(!navigator.onLine) throw new AvisoUsuario("Sin conexión no se pueden leer páginas. Usa «Pegando el texto» o espera a tener red.");
+  const base = await baseLector();
+  if(!base) throw new AvisoUsuario("Desde esta red no se llega al lector. Prueba con otra conexión (datos móviles o otra wifi).");
   const token = await auth.currentUser.getIdToken();
   const pedir = () => fetch(base + ruta, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:`Bearer ${token}` }, body: JSON.stringify(body) });
   let res;
   try{ res = await pedir(); }
   catch(_){
-    // ¿Se llega al lector desde esta red? Si sí, la conexión se cortó a mitad: se reintenta una vez.
+    // La conexión se cortó a mitad: se reintenta una vez en la MISMA base
+    // (cambiar de lector aquí podría gastar dos lecturas de IA).
     if(!(await lectorAlcanzable(base)))
-      throw new AvisoUsuario(navigator.onLine
-        ? "Desde esta red no se llega al lector (dirección …workers.dev). Si estás en la wifi del hotel, puede que la bloquee: prueba con datos móviles."
-        : "Sin conexión no se puede usar el lector. Espera a tener red.");
+      throw new AvisoUsuario("Desde esta red no se llega al lector. Prueba con otra conexión (datos móviles o otra wifi).");
     try{ res = await pedir(); }
     catch(_){ throw new AvisoUsuario("Se cortó la conexión mientras el lector trabajaba. Vuelve a intentarlo con mejor cobertura."); }
   }
   const data = await res.json().catch(()=>({}));
   if(!res.ok) throw new AvisoUsuario(data.error || `El lector ha fallado (error ${res.status}).`);
   return data;
+}
+// Base del lector que responde ahora: la principal (Firebase) y, solo si su
+// /estado no contesta antes de enviar nada, la reserva (Worker). Se recuerda
+// unos minutos para no preguntar en cada lectura.
+let LECTOR_BASE = "", LECTOR_BASE_HASTA = 0;
+async function baseLector(){
+  if(LECTOR_BASE && Date.now() < LECTOR_BASE_HASTA) return LECTOR_BASE;
+  const principal = lectorUrl();
+  let base = "";
+  if(await lectorAlcanzable(principal)) base = principal;
+  else if(principal === LECTOR_DEFECTO && await lectorAlcanzable(LECTOR_RESERVA)) base = LECTOR_RESERVA;
+  LECTOR_BASE = base; LECTOR_BASE_HASTA = Date.now() + 5 * 60 * 1000;
+  return base;
 }
 async function lectorAlcanzable(base){
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), 10000);
@@ -3447,9 +3468,9 @@ async function lectorAlcanzable(base){
   finally{ clearTimeout(t); }
 }
 async function comprobarLector(){
-  const base = lectorUrl();
   LECTOR_IA = null;
-  if(base && navigator.onLine){
+  const base = navigator.onLine ? await baseLector() : "";
+  if(base){
     try{ const r = await fetch(base + "/estado"); const j = await r.json(); LECTOR_IA = !!j.ia; LECTOR_LIMITE_IA = +j.limiteIa || 0; renderHoy(); }catch(_){ LECTOR_IA = null; }
   }
   syncIaBox();
@@ -3494,7 +3515,7 @@ function openImport(editId=null, prefill=null){
   $("r-sub").innerHTML = SUBCATS.map(s=>`<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("");
   $("r-centro").innerHTML = [...CENTROS.map(c=>`<option value="${c.id}">${escapeHtml(c.name)}</option>`), `<option value="${AMBOS}">Ambos centros</option>`].join("");
   impEstado("", ""); impAviso("", "");
-  $("i-lector").value = store.get("bib.lector","") || LECTOR_DEFECTO;
+  $("i-lector").value = lectorUrl();   // la efectiva: la guardada workers.dev ya sale sustituida
   $("impAjustesBox").classList.add("hidden");
   if(editId && prefill){
     const d = DOCS.find(x=>x.id===editId); if(!d) return;
