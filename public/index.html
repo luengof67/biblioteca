@@ -601,7 +601,9 @@
       <div class="rec-foto">
         <label class="btn-ghost" for="recFotoFile">📷 Foto del albarán</label>
         <input id="recFotoFile" type="file" accept="image/*" class="filein">
-        <span class="hint">La IA rellena lo recibido; revísalo antes de guardar. Sin foto, se comprueba a mano.</span>
+        <label class="btn-ghost" for="recPaqueteFile">📦 Importar paquete (.json)</label>
+        <input id="recPaqueteFile" type="file" accept=".json,application/json" class="filein">
+        <span class="hint">Foto: la IA rellena lo recibido. Paquete: coteja sin IA el albarán ya leído en otra app. Revísalo antes de guardar; sin nada, se comprueba a mano.</span>
       </div>
       <div class="istatus" id="recEstado" role="status"></div>
       <div id="recList"></div>

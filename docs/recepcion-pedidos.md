@@ -17,18 +17,21 @@ para detectar faltas, sobras y precios distintos en el albarán.
    - Si no (rangos, unidades distintas, texto libre), se elige a mano.
    - Precio en albarán opcional por línea; si difiere de cualquier precio del
      pedido, se marca «≠ precio del pedido».
-3. **Foto del albarán** (opcional): el Worker (`POST /albaran`) lee la foto con
+3. **Importar paquete** (opcional, recepción única): si otra app ya leyó el
+   albarán, su paquete JSON v1 se coteja contra el pedido sin IA; ver
+   `docs/recepcion-unica.md`.
+4. **Foto del albarán** (opcional): el Worker (`POST /albaran`) lee la foto con
    IA, casa cada línea con la pedida por índice y rellena cantidades y precios,
    marcados como «leído del albarán». Lo no pedido se añade al final como sobra.
    Nunca se guarda nada sin revisar y pulsar **Guardar recepción**. Si la IA no
    está disponible o se llega al límite diario, la comprobación manual funciona.
-4. Al guardar queda en el pedido `recepcion { fecha, por, estado, lineas,
+5. Al guardar queda en el pedido `recepcion { fecha, por, estado, lineas,
    notas }` con auditoría (`editadoPor`/`editadoEn`). Se puede reabrir y
    corregir; al dejarlo completo desaparece el aviso de incidencias.
-5. Si hay faltas, no llegó algo o precios distintos: **Copiar reclamación** y,
+6. Si hay faltas, no llegó algo o precios distintos: **Copiar reclamación** y,
    si la ficha del proveedor tiene móvil, **Reclamar por WhatsApp** con el
    mensaje ya compuesto (fecha, centro y detalle). No se envía nada solo.
-6. **Panel Hoy**: aviso suave de entregas de hoy/ayer sin comprobar y de
+7. **Panel Hoy**: aviso suave de entregas de hoy/ayer sin comprobar y de
    pedidos con incidencias sin resolver; al tocarlos se abre la comprobación.
 
 ## Datos y reglas
