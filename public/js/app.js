@@ -11,7 +11,7 @@ import { getStorage, ref as storageRef, uploadBytesResumable, getBlob, getDownlo
 import { escapeHtml, norm, waNumber, CAMPOS_FECHA, COLECCIONES_COPIA, validarCopia,
          numES, importeLinea, eur, euros, precioNum, variacion, varHtml, alertaPrecio, numTxt,
          numero, fmtNum, partirCantidad, UMBRAL_ALERTA_PRECIO,
-         cantidadNum, estadoLineaRecepcion, precioDifiere, lineasRecepcionDePedido,
+         cantidadNum, estadoLineaRecepcion, precioDifiere, lineasRecepcionDePedido, marcarCentroWa,
          resumenRecepcion, mensajeReclamacion,
          validarPaqueteRecepcion, cotejarPaqueteRecepcion } from "./util.js";
 
@@ -1669,9 +1669,9 @@ function accionPF(g, act){
     toast(ls.length === 1 ? "1 cosa añadida a la lista de la compra" : `${ls.length} cosas añadidas a la lista de la compra`);
     pintarPF(); return;
   }
-  const txt = g.msg;
-  if(act === "copiar") navigator.clipboard.writeText(txt).then(() => toast("Pedido copiado")).catch(() => toast("No se pudo copiar: ábrelo en «Ver o retocar el mensaje»"));
-  if(act === "wa") window.open(`https://wa.me/${waNumber(g.d.phone)}?text=${encodeURIComponent(txt)}`, "_blank", "noopener");
+  const txt = g.msg, txtWa = marcarCentroWa(txt, centroName(PF.centro));
+  if(act === "copiar") navigator.clipboard.writeText(txtWa).then(() => toast("Pedido copiado")).catch(() => toast("No se pudo copiar: ábrelo en «Ver o retocar el mensaje»"));
+  if(act === "wa") window.open(`https://wa.me/${waNumber(g.d.phone)}?text=${encodeURIComponent(txtWa)}`, "_blank", "noopener");
   if(act === "mail"){
     const asunto = `Pedido ${centroName(PF.centro)}${g.entrega.trim() ? " · " + g.entrega.trim() : ""}`;
     window.location.href = `mailto:${encodeURIComponent(g.d.email)}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(txt)}`;
@@ -2182,12 +2182,12 @@ function enviarPedido(via){
   guardarPedido(via);
   if(via === "wa"){
     const n = waNumber(d.phone); if(!n) return;
-    window.open(`https://wa.me/${n}?text=${encodeURIComponent(txt)}`, "_blank", "noopener");
+    window.open(`https://wa.me/${n}?text=${encodeURIComponent(marcarCentroWa(txt, centroName($("pedCentro").value)))}`, "_blank", "noopener");
   }else if(via === "mail"){
     const asunto = `Pedido ${centroName($("pedCentro").value)}${$("pedEntrega").value.trim() ? " · " + $("pedEntrega").value.trim() : ""}`;
     window.location.href = `mailto:${encodeURIComponent(d.email)}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(txt)}`;
   }else{
-    navigator.clipboard.writeText(txt).then(() => toast("Pedido copiado")).catch(() => { $("pedTexto").select(); toast("Selecciona y copia el texto"); });
+    navigator.clipboard.writeText(marcarCentroWa(txt, centroName($("pedCentro").value))).then(() => toast("Pedido copiado")).catch(() => { $("pedTexto").select(); toast("Selecciona y copia el texto"); });
   }
 }
 
@@ -4764,7 +4764,7 @@ $("recCopiar").addEventListener("click", () => {
 $("recWa").addEventListener("click", () => {
   const prov = REC && DOCS.find(d => d.id === REC.p.provId);
   const n = prov && waNumber(prov.phone); if(!n) return;
-  window.open(`https://wa.me/${n}?text=${encodeURIComponent(recMensaje())}`, "_blank", "noopener");
+  window.open(`https://wa.me/${n}?text=${encodeURIComponent(marcarCentroWa(recMensaje(), centroName(REC.p.centro)))}`, "_blank", "noopener");
 });
 $("histProv").addEventListener("change", () => { HIST_ABIERTO = null; renderHist(); });
 $("histVista").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {

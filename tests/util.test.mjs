@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { escapeHtml, norm, waNumber, numES, importeLinea, eur, precioNum,
          variacion, alertaPrecio, numero, fmtNum, partirCantidad, validarCopia, cantidadNum, estadoLineaRecepcion,
-         precioDifiere, lineasRecepcionDePedido, resumenRecepcion, mensajeReclamacion } from "../public/js/util.js";
+         precioDifiere, lineasRecepcionDePedido, resumenRecepcion, mensajeReclamacion, marcarCentroWa } from "../public/js/util.js";
 
 test("escapeHtml y norm", () => {
   assert.equal(escapeHtml('<a href="x">&'), "&lt;a href=&quot;x&quot;&gt;&amp;");
@@ -130,4 +130,13 @@ test("resumenRecepcion y mensajeReclamacion", () => {
   assert.match(msg, /No ha llegado: Hielo/);
   assert.match(msg, /Precio distinto: Leche/);
   assert.doesNotMatch(msg, /Dorada/);
+});
+
+test("marcarCentroWa: centro en negrita y rojo para WhatsApp", () => {
+  const t = "Hola Juan, pedido para Hotel Cumbria (entrega lunes):\n\n- 2 kg · Tomate\n\nGracias.";
+  const m = marcarCentroWa(t, "Hotel Cumbria");
+  assert.equal(m, "Hola Juan, pedido para 🔴 *HOTEL CUMBRIA* (entrega lunes):\n\n- 2 kg · Tomate\n\nGracias.");
+  assert.equal(marcarCentroWa(m, "Hotel Cumbria"), m);               // no marca dos veces
+  assert.equal(marcarCentroWa("Hola, pedido:", "Hotel Guadiana"), "Hola, pedido:");   // sin centro en el texto
+  assert.equal(marcarCentroWa(t, ""), t);
 });
