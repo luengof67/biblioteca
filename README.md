@@ -13,7 +13,7 @@ hojas de compra y menús desde foto o PDF.
 | Web / PWA | `public/` | `index.html` + `css/app.css` + `js/app.js` (JS module, Firebase 10.12.2 desde CDN) y `js/util.js` con las funciones puras. Instalable, con caché offline (`public/sw.js`). |
 | Datos | Firestore | Colecciones `documentos`, `eventos`, `pedidos`, `compra`, `prepFichas`, `prepTareas`, `permitidos` (cuentas autorizadas) e `iaUso` (contador diario de IA). Reglas en `firestore.rules`. |
 | Archivos | Firebase Storage | PDF e imágenes en `archivos/` (máx. 100 MB). Reglas en `storage.rules`. |
-| Lector IA | `worker/src/index.js` | Cloudflare Worker: extrae recetas, lee hojas de compra, tablas y menús con Anthropic. Solo atiende a cuentas de `permitidos`. |
+| Lector IA | `functions/` (+ `worker/` de reserva) | Firebase Function `lectorBiblioteca` (europe-west1) tras `biblioteca-cocina.web.app/lector`: extrae recetas, lee hojas de compra, tablas y menús con Anthropic. Solo atiende a cuentas de `permitidos`. El Worker de Cloudflare queda de reserva porque las operadoras cortan `workers.dev` durante los partidos; la app solo cae a él si `/estado` no responde en Firebase antes de enviar nada. |
 | Android | Capacitor | La misma web empaquetada (`capacitor.config.json`, APK por GitHub Actions). |
 | Windows | `windows/` | Electron que abre la web publicada, con impresión/guardado de PDF. |
 
@@ -99,7 +99,9 @@ copiar o enviar por WhatsApp una reclamación ya compuesta. Se guarda en
 
 Todo se despliega solo al hacer push a `main` (GitHub Actions):
 
-- `deploy-firebase.yml`: web + reglas de Firestore y Storage.
+- `deploy-firebase.yml`: web + reglas de Firestore y Storage + lector IA
+  (`functions:lectorBiblioteca`; secreto `ANTHROPIC_API_KEY` de Firebase
+  Functions, creado desde el PC antes de fusionar; requiere plan Blaze).
 - `deploy-worker.yml`: lector IA en Cloudflare (secreto `ANTHROPIC_API_KEY`
   guardado en Cloudflare, no en el repo).
 - `build-apk.yml` / `build-windows.yml`: instalables.
@@ -124,7 +126,9 @@ llega antes que las reglas, y la app antigua ignora los campos nuevos.
   escritos con la Fase 1 siguen siendo legibles. Eso sí, con las reglas
   antiguas cualquiera en `permitidos` vuelve a poder borrar definitivamente y
   la papelera deja de estar protegida (la app antigua ni la muestra).
-- **Worker:** revertir el commit en `worker/` y push.
+- **Lector:** revertir el commit en `functions/`/`public/` y push (la app
+  vuelve sola al Worker de reserva si Firebase no responde). Worker:
+  revertir el commit en `worker/` y push.
 - **Datos:** restaurar la copia JSON previa (solo admin, fusiona sin borrar).
 
 ## Migración de roles (resumen)

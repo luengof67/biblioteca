@@ -4,6 +4,9 @@ name: Publicar web y reglas
 #   - Hosting (public/)        -> https://biblioteca-cocina.web.app (lo que abre el .exe)
 #   - Reglas de Firestore      (firestore.rules)
 #   - Reglas de Storage        (storage.rules)
+#   - Lector IA                (functions/lectorBiblioteca, europe-west1;
+#                               secreto ANTHROPIC_API_KEY de Firebase Functions,
+#                               creado antes desde el PC; requiere plan Blaze)
 # Necesita el secreto FIREBASE_SERVICE_ACCOUNT (la clave JSON de la cuenta de servicio).
 on:
   push:
@@ -13,6 +16,8 @@ on:
       - 'firestore.rules'
       - 'storage.rules'
       - 'firebase.json'
+      - 'functions/**'
+      - 'worker/src/index.js'
       - '.firebaserc'
       - '.github/workflows/deploy-firebase.yml'
   workflow_dispatch:
@@ -48,4 +53,4 @@ jobs:
           node-version: 22
 
       - name: Publicar en Firebase
-        run: npx --yes firebase-tools deploy --only hosting,firestore:rules,storage --project biblioteca-cocina --non-interactive
+        run: npx --yes firebase-tools deploy --only hosting,firestore:rules,storage,functions:lectorBiblioteca --project biblioteca-cocina --non-interactive

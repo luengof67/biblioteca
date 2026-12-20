@@ -1,0 +1,1 @@
+{"dependencies":{"firebase-functions":"^6.5.0"},"description":"Lector de recetas de Biblioteca en Firebase Functions (sustituye al Worker de Cloudflare)","engines":{"node":"22"},"main":"index.js","name":"biblioteca-functions","private":true,"scripts":{"check":"node --check index.js && node --check lector-core.mjs"},"type":"module"}
