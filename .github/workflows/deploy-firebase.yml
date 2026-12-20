@@ -52,5 +52,10 @@ jobs:
         with:
           node-version: 22
 
-      - name: Publicar en Firebase
-        run: npx --yes firebase-tools deploy --only hosting,firestore:rules,storage,functions:lectorBiblioteca --project biblioteca-cocina --non-interactive
+      - name: Publicar web y reglas
+        run: npx --yes firebase-tools deploy --only hosting,firestore:rules,storage --project biblioteca-cocina --non-interactive
+
+      # Si falta Blaze, activar APIs o el secreto, la web ya queda publicada
+      # y la app usa el Worker de reserva; este paso deja el error visible.
+      - name: Publicar lector en Firebase Functions
+        run: npx --yes firebase-tools deploy --only functions:lectorBiblioteca --project biblioteca-cocina --non-interactive
