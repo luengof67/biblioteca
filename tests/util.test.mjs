@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { escapeHtml, norm, waNumber, numES, importeLinea, eur, precioNum,
          variacion, alertaPrecio, numero, fmtNum, partirCantidad, validarCopia, cantidadNum, estadoLineaRecepcion,
-         precioDifiere, lineasRecepcionDePedido, resumenRecepcion, mensajeReclamacion, marcarCentroWa } from "../public/js/util.js";
+         precioDifiere, lineasRecepcionDePedido, resumenRecepcion, mensajeReclamacion, marcarCentroWa,
+         encabezadoCentroWa, textoListaCompraWa } from "../public/js/util.js";
 
 test("escapeHtml y norm", () => {
   assert.equal(escapeHtml('<a href="x">&'), "&lt;a href=&quot;x&quot;&gt;&amp;");
@@ -132,11 +133,53 @@ test("resumenRecepcion y mensajeReclamacion", () => {
   assert.doesNotMatch(msg, /Dorada/);
 });
 
-test("marcarCentroWa: centro en negrita y rojo para WhatsApp", () => {
+test("marcarCentroWa: hotel como encabezado destacado", () => {
   const t = "Hola Juan, pedido para Hotel Cumbria (entrega lunes):\n\n- 2 kg · Tomate\n\nGracias.";
   const m = marcarCentroWa(t, "Hotel Cumbria");
-  assert.equal(m, "Hola Juan, pedido para 🔴 *HOTEL CUMBRIA* (entrega lunes):\n\n- 2 kg · Tomate\n\nGracias.");
-  assert.equal(marcarCentroWa(m, "Hotel Cumbria"), m);               // no marca dos veces
-  assert.equal(marcarCentroWa("Hola, pedido:", "Hotel Guadiana"), "Hola, pedido:");   // sin centro en el texto
+  assert.equal(m, "🏨 *HOTEL CUMBRIA*\nHola Juan, pedido (entrega lunes):\n\n- 2 kg · Tomate\n\nGracias.");
+  assert.equal(marcarCentroWa(m, "Hotel Cumbria"), m);               // no duplica el encabezado
+  // Aunque Jose haya retocado el mensaje y quitado el centro, el encabezado entra igual.
+  assert.equal(marcarCentroWa("Hola, pedido:", "Hotel Guadiana"), "🏨 *HOTEL GUADIANA*\nHola, pedido:");
+  // Reclamación de recepción: la mención dentro de la frase no se duplica.
+  assert.equal(
+    marcarCentroWa("Hola María, revisando el pedido de Hotel Guadiana con entrega jueves he visto estas diferencias:", "Hotel Guadiana"),
+    "🏨 *HOTEL GUADIANA*\nHola María, revisando el pedido con entrega jueves he visto estas diferencias:");
+  // Marca anterior con círculo rojo: se sustituye por el encabezado nuevo.
+  assert.equal(
+    marcarCentroWa("Hola Juan, pedido para 🔴 *HOTEL CUMBRIA* (entrega lunes):", "Hotel Cumbria"),
+    "🏨 *HOTEL CUMBRIA*\nHola Juan, pedido (entrega lunes):");
+  assert.equal(encabezadoCentroWa("Hotel Guadiana"), "🏨 *HOTEL GUADIANA*");
   assert.equal(marcarCentroWa(t, ""), t);
+});
+
+test("textoListaCompraWa: bloques separados por hotel, sin mezclar", () => {
+  const centros = [{ id: "guadiana", name: "Hotel Guadiana" }, { id: "hotel2", name: "Hotel Cumbria" }];
+  const txt = textoListaCompraWa([
+    { t: "6 kilos · Gambón L2", c: "guadiana" },
+    { t: "2 cajas · Cachopo ternera", c: "hotel2" },
+    { t: "2 kilos · Gamba blanca", c: "guadiana" },
+    { t: "Sal fina", c: "ambos" },
+    { t: "Apuntado sin centro", c: "" },
+    { t: "   ", c: "guadiana" },
+  ], centros);
+  assert.equal(txt, [
+    "Lista de la compra:",
+    "",
+    "🏨 *HOTEL GUADIANA*",
+    "- 6 kilos · Gambón L2",
+    "- 2 kilos · Gamba blanca",
+    "",
+    "🏨 *HOTEL CUMBRIA*",
+    "- 2 cajas · Cachopo ternera",
+    "",
+    "🏨 *AMBOS CENTROS*",
+    "- Sal fina",
+    "",
+    "🏨 *SIN CENTRO ASIGNADO*",
+    "- Apuntado sin centro",
+  ].join("\n"));
+  // Un solo hotel: un solo bloque, con su encabezado.
+  assert.equal(textoListaCompraWa([{ t: "Tomate", c: "hotel2" }], centros),
+    "Lista de la compra:\n\n🏨 *HOTEL CUMBRIA*\n- Tomate");
+  assert.equal(textoListaCompraWa([], centros), "Lista de la compra:");
 });

@@ -11,7 +11,7 @@ import { getStorage, ref as storageRef, uploadBytesResumable, getBlob, getDownlo
 import { escapeHtml, norm, waNumber, CAMPOS_FECHA, COLECCIONES_COPIA, validarCopia,
          numES, importeLinea, eur, euros, precioNum, variacion, varHtml, alertaPrecio, numTxt,
          numero, fmtNum, partirCantidad, UMBRAL_ALERTA_PRECIO,
-         cantidadNum, estadoLineaRecepcion, precioDifiere, lineasRecepcionDePedido, marcarCentroWa,
+         cantidadNum, estadoLineaRecepcion, precioDifiere, lineasRecepcionDePedido, marcarCentroWa, textoListaCompraWa,
          resumenRecepcion, mensajeReclamacion,
          validarPaqueteRecepcion, cotejarPaqueteRecepcion } from "./util.js";
 
@@ -1375,8 +1375,8 @@ function limpiarLista(){
 }
 async function enviarLista(){
   const p = LISTA.filter(it => !it.hecho && deLista(it)); if(!p.length) return;
-  const c = listaCentroSel();
-  const txt = `Lista de la compra${c === "todos" ? "" : " · " + centroName(c)}:\n\n` + p.map(it => `- ${it.t}`).join("\n");
+  // Un bloque por hotel con su encabezado: con "Todos" no se mezclan centros.
+  const txt = textoListaCompraWa(p, CENTROS);
   try{
     if(IS_NATIVE && window.Capacitor.Plugins && window.Capacitor.Plugins.Share){ await window.Capacitor.Plugins.Share.share({ title:"Lista de la compra", text:txt, dialogTitle:"Enviar la lista" }); return; }
     const movil = /Android|iPhone|iPad/.test(navigator.userAgent);
@@ -4779,7 +4779,7 @@ $("recGuardar").addEventListener("click", guardarRecepcion);
 $("recFotoFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; albaranDesdeFoto(f); });
 $("recPaqueteFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; paqueteDesdeArchivo(f); });
 $("recCopiar").addEventListener("click", () => {
-  navigator.clipboard.writeText(recMensaje()).then(() => toast("Reclamación copiada"))
+  navigator.clipboard.writeText(marcarCentroWa(recMensaje(), centroName(REC.p.centro))).then(() => toast("Reclamación copiada"))
     .catch(() => toast("No se pudo copiar la reclamación"));
 });
 $("recWa").addEventListener("click", () => {
