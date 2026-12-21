@@ -215,16 +215,46 @@ export function mensajeReclamacion({ prov = "", contacto = "", centro = "", fech
 }
 
 /* ---- Centro destacado en WhatsApp ----
-   WhatsApp no admite colores: el nombre del centro va en negrita (*…*), en
-   mayúsculas y con un círculo rojo delante, para no confundir Guadiana y Cumbria.
-   Solo se marca la primera vez que aparece y no se marca dos veces. */
+   El hotel va como encabezado propio, en mayúsculas y negrita de WhatsApp,
+   para ver de un vistazo si el pedido es de Guadiana o de Cumbria. Si el
+   texto ya nombraba el centro dentro de la frase, esa mención se retira para
+   no duplicarla; el resto del mensaje, aunque lo haya retocado Jose, se
+   conserva tal cual. */
+export function encabezadoCentroWa(centro){
+  centro = String(centro ?? "").trim();
+  return centro ? `🏨 *${centro.toLocaleUpperCase("es-ES")}*` : "";
+}
+const escaparRegExp = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 export function marcarCentroWa(txt, centro){
-  txt = String(txt ?? ""); centro = String(centro ?? "").trim();
+  txt = String(txt ?? "").trim(); centro = String(centro ?? "").trim();
   if(!centro) return txt;
-  const marca = `🔴 *${centro.toLocaleUpperCase("es-ES")}*`;
-  if(txt.includes(marca)) return txt;
-  const i = txt.indexOf(centro);
-  return i < 0 ? txt : txt.slice(0, i) + marca + txt.slice(i + centro.length);
+  const encabezado = encabezadoCentroWa(centro);
+  if(txt.includes(encabezado)) return txt;
+  const nombre = escaparRegExp(centro);
+  const cuerpo = txt
+    // Marca anterior (🔴 *HOTEL…*) dentro de la frase: vuelve a texto plano
+    // para poder retirar la mención igual que las demás.
+    .replace(new RegExp(`🔴\\s*\\*${nombre}\\*`, "i"), centro)
+    .replace(new RegExp(`\\b(pedido\\s+para|pedido\\s+de)\\s+${nombre}\\b`, "i"), "pedido")
+    .trim();
+  return cuerpo ? `${encabezado}\n${cuerpo}` : encabezado;
+}
+/* Lista de la compra para enviar/compartir: un bloque por centro, con su
+   encabezado, sin mezclar Guadiana y Cumbria en la misma lista. Lo apuntado
+   para ambos centros va en su propio bloque (no se duplica en los dos
+   hoteles) y lo que no tenga centro conocido no se asigna a ninguno. */
+export function textoListaCompraWa(items = [], centros = []){
+  const bloques = [];
+  const bloque = (titulo, lineas) => {
+    if(lineas.length) bloques.push(`${encabezadoCentroWa(titulo)}\n${lineas.map(t => `- ${t}`).join("\n")}`);
+  };
+  const textoDe = it => String((it && it.t) ?? "").trim();
+  for(const c of centros)
+    bloque(c.name, items.filter(it => it && it.c === c.id).map(textoDe).filter(Boolean));
+  bloque("Ambos centros", items.filter(it => it && it.c === "ambos").map(textoDe).filter(Boolean));
+  const conocidos = new Set([...centros.map(c => c.id), "ambos"]);
+  bloque("Sin centro asignado", items.filter(it => it && !conocidos.has(it.c)).map(textoDe).filter(Boolean));
+  return bloques.length ? `Lista de la compra:\n\n${bloques.join("\n\n")}` : "Lista de la compra:";
 }
 
 /* ---- Recepción única: paquete común v1 de albarán ----
