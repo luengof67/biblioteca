@@ -66,9 +66,18 @@ jobs:
             if [ "$codigo" != "200" ]; then echo "FALLO $nombre ($codigo)"; cat /tmp/resp.json; exit 1; fi
             echo "subido $destino"
           done
-          curl -s -H "Authorization: Bearer $TOKEN" \
-            "https://firebasestorage.googleapis.com/v0/b/$BUCKET/o?prefix=archivos%2Fmis-fichas-" > /tmp/lista.json
-          node -e "const j=require('/tmp/lista.json');const n=(j.items||[]).length;console.log('PDF en Storage privado:',n);if(n!==33)throw new Error('esperaba 33, hay '+n)"
+          # Verificación: metadatos de cada PDF subido (el listado con
+          # prefijo no devuelve items con este token; la subida sí va).
+          n=0
+          for f in /tmp/pdfs/*.pdf; do
+            nombre=$(basename "$f")
+            codigo=$(curl -s -o /tmp/meta.json -w '%{http_code}' -H "Authorization: Bearer $TOKEN" \
+              "https://firebasestorage.googleapis.com/v0/b/$BUCKET/o/archivos%2Fmis-fichas-$nombre")
+            if [ "$codigo" != "200" ]; then echo "SIN VERIFICAR $nombre ($codigo)"; cat /tmp/meta.json; exit 1; fi
+            n=$((n+1))
+          done
+          echo "PDF verificados en Storage privado: $n"
+          test "$n" = "33"
 
   android:
     needs: checks
