@@ -16,6 +16,7 @@ hojas de compra y menús desde foto o PDF.
 | Lector IA | `functions/` (+ `worker/` de reserva) | Firebase Function `lectorBiblioteca` (europe-west1) tras `biblioteca-cocina.web.app/lector`: extrae recetas, lee hojas de compra, tablas y menús con Anthropic. Solo atiende a cuentas de `permitidos`. El Worker de Cloudflare queda de reserva porque las operadoras cortan `workers.dev` durante los partidos; la app solo cae a él si `/estado` no responde en Firebase antes de enviar nada. |
 | Android | Capacitor | La misma web empaquetada (`capacitor.config.json`, APK por GitHub Actions). |
 | Windows | `windows/` | Electron que abre la web publicada, con impresión/guardado de PDF. |
+| Biblioteca Platario | `public/platario/` + `fusion/` | App definitiva de platos, recetas, ideas y documentos; web en `/platario/`, Android y Windows propios. Lee Biblioteca en solo lectura con sesión persistente. |
 
 Centros: `guadiana` (Hotel Guadiana), `hotel2` (Hotel Cumbria) y `ambos`.
 
@@ -95,6 +96,17 @@ copiar o enviar por WhatsApp una reclamación ya compuesta. Se guarda en
 `pedidos/{id}.recepcion` y se puede corregir reabriéndola. Detalle en
 `docs/recepcion-pedidos.md`.
 
+## Biblioteca Platario
+
+Fusiona Platario, Ideario de cocina y Mis fichas y PDFs en una sola app:
+336 platos de Platario, ideas y documentos exportados de los espacios, platos
+del inventario, webs y lectura en vivo de las recetas/documentos de Biblioteca.
+Entras una vez y la sesión se renueva sola en el aparato; esta app no escribe
+en Firestore ni Storage. Web:
+https://biblioteca-cocina.web.app/platario/ · Android/Windows: release
+`biblioteca-platario-descargas`. Detalle en
+`docs/fusion-platario-biblioteca.md`.
+
 ## Despliegue
 
 Todo se despliega solo al hacer push a `main` (GitHub Actions):
@@ -104,7 +116,9 @@ Todo se despliega solo al hacer push a `main` (GitHub Actions):
   Functions, creado desde el PC antes de fusionar; requiere plan Blaze).
 - `deploy-worker.yml`: lector IA en Cloudflare (secreto `ANTHROPIC_API_KEY`
   guardado en Cloudflare, no en el repo).
-- `build-apk.yml` / `build-windows.yml`: instalables.
+- `build-apk.yml` / `build-windows.yml`: instalables de Biblioteca.
+- `biblioteca-platario.yml`: checks, Android, Windows y release fija de
+  Biblioteca Platario; su web la publica `deploy-firebase.yml` en `/platario/`.
 
 Para probar en local: sirve `public/` con cualquier servidor estático
 (p. ej. `npx serve public`) — ojo, apuntará al Firebase real salvo que cambies
