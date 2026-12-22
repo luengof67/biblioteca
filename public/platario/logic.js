@@ -112,3 +112,15 @@ export const docFirestore = d => ({
     Object.entries(d.fields || {}).map(([k, v]) => [k, valorFirestore(v)]),
   ),
 });
+
+// Los PDF de «Mis fichas y PDFs» viven en el Storage privado de Biblioteca,
+// bajo archivos/ (solo cuentas permitidas, ver storage.rules), con nombre
+// plano porque la regla es archivos/{nombre}. Nunca van en la web pública
+// ni en el repositorio.
+export function rutaPdfMisFichas(assetFile) {
+  const nombre = String(assetFile || '').split(/[\\/]/).pop();
+  if (!/^[A-Za-z0-9._-]+\.pdf$/i.test(nombre)) return '';
+  return 'archivos/mis-fichas-' + nombre;
+}
+
+export const esRutaPdf = ruta => /\.pdf$/i.test(String(ruta || ''));

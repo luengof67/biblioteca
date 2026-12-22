@@ -2,6 +2,7 @@ import { firebaseConfig as cfg } from './config.js';
 import {
   norm, titulo, duplicados, clasificarImportacion, docFirestore,
   unirSinDuplicar, sesionDesdeLogin, sesionDesdeRenovacion, tokenVigente,
+  rutaPdfMisFichas, esRutaPdf,
 } from './logic.js';
 
 const $ = s => document.querySelector(s);
@@ -182,16 +183,96 @@ async function cargarBiblioteca(reintento = true) {
   estado(`${biblioteca.length} documentos de Biblioteca leídos. Sesión guardada; no tienes que entrar cada vez.`);
 }
 
+
+// ---- Visor PDF dentro de la app (PDF.js, cargado solo al abrir un PDF) ----
+// Los PDF se piden al Storage privado con el token de la sesión guardada;
+// sin sesión no se puede abrir ninguno.
+let pdfActual = null; // { doc, pagina, escala, blobUrl, titulo }
+const blobsPdf = new Map();
+
+async function descargarPdf(ruta) {
+  if (blobsPdf.has(ruta)) return blobsPdf.get(ruta);
+  const token = await tokenBiblioteca().catch(() => '');
+  if (!token) throw new Error('sin-sesion');
+  const r = await fetchConLimite(
+    `https://firebasestorage.googleapis.com/v0/b/${cfg.storageBucket}/o/${encodeURIComponent(ruta)}?alt=media`,
+    { headers: { Authorization: 'Bearer ' + token } },
+    60000,
+  );
+  if (r.status === 404) throw new Error('no-subido');
+  if (!r.ok) throw new Error('Storage respondió ' + r.status);
+  const blob = await r.blob();
+  blobsPdf.set(ruta, blob);
+  return blob;
+}
+
+async function pintarPaginaPdf() {
+  if (!pdfActual) return;
+  const { doc, pagina, escala } = pdfActual;
+  const page = await doc.getPage(pagina);
+  const ancho = Math.min($('#visorCuerpo').clientWidth - 8, 900);
+  const base = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({ scale: (ancho / base.width) * escala });
+  const canvas = $('#visorCanvas');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.floor(viewport.width * dpr);
+  canvas.height = Math.floor(viewport.height * dpr);
+  canvas.style.width = viewport.width + 'px';
+  canvas.style.height = viewport.height + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  await page.render({ canvasContext: ctx, viewport }).promise;
+  $('#visorPagina').textContent = `Página ${pagina} de ${doc.numPages}`;
+  $('#visorAnterior').disabled = pagina <= 1;
+  $('#visorSiguiente').disabled = pagina >= doc.numPages;
+}
+
+async function abrirPdf(ruta, tituloPdf) {
+  const visor = $('#visor');
+  $('#visorTitulo').textContent = tituloPdf;
+  $('#visorPagina').textContent = 'Cargando PDF…';
+  $('#visorCanvas').getContext('2d').clearRect(0, 0, 10, 10);
+  if (!visor.open) visor.showModal();
+  try {
+    const blob = await descargarPdf(ruta);
+    const pdfjs = await import('./pdfjs/pdf.min.mjs');
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdfjs/pdf.worker.min.mjs', import.meta.url).href;
+    const doc = await pdfjs.getDocument({ data: await blob.arrayBuffer() }).promise;
+    if (pdfActual?.blobUrl) URL.revokeObjectURL(pdfActual.blobUrl);
+    pdfActual = { doc, pagina: 1, escala: 1, blobUrl: URL.createObjectURL(blob), titulo: tituloPdf };
+    $('#visorFuera').href = pdfActual.blobUrl;
+    await pintarPaginaPdf();
+  } catch (err) {
+    $('#visorPagina').textContent = err.message === 'sin-sesion'
+      ? 'Entra en Biblioteca para abrir este PDF: está guardado en privado.'
+      : err.message === 'no-subido'
+        ? 'Este PDF aún no está subido al almacén privado de Biblioteca.'
+        : 'No se pudo abrir el PDF: ' + err.message;
+  }
+}
+
+$('#visorCerrar').onclick = () => $('#visor').close();
+$('#visorAnterior').onclick = async () => {
+  if (pdfActual && pdfActual.pagina > 1) { pdfActual.pagina--; await pintarPaginaPdf(); }
+};
+$('#visorSiguiente').onclick = async () => {
+  if (pdfActual && pdfActual.pagina < pdfActual.doc.numPages) { pdfActual.pagina++; await pintarPaginaPdf(); }
+};
+$('#visorMas').onclick = async () => {
+  if (pdfActual) { pdfActual.escala = Math.min(3, pdfActual.escala * 1.25); await pintarPaginaPdf(); }
+};
+$('#visorMenos').onclick = async () => {
+  if (pdfActual) { pdfActual.escala = Math.max(.5, pdfActual.escala / 1.25); await pintarPaginaPdf(); }
+};
+
 async function abrir(x) {
   let extra = '';
-  const token = sesion?.refreshToken ? await tokenBiblioteca().catch(() => '') : '';
-  if (x.filePath && token) {
+  if (x.filePath && esRutaPdf(x.filePath)) {
+    extra = `<p><button class="primario" data-pdf="${esc(x.filePath)}">Abrir PDF</button></p>`;
+  } else if (x.filePath && sesion?.refreshToken) {
     try {
-      const r = await fetchConLimite(
-        `https://firebasestorage.googleapis.com/v0/b/${cfg.storageBucket}/o/${encodeURIComponent(x.filePath)}?alt=media`,
-        { headers: { Authorization: 'Bearer ' + token } },
-      );
-      if (r.ok) extra = `<p><a href="${URL.createObjectURL(await r.blob())}" target="_blank" rel="noopener">Abrir archivo</a></p>`;
+      const blob = await descargarPdf(x.filePath);
+      extra = `<p><a href="${URL.createObjectURL(blob)}" target="_blank" rel="noopener">Abrir archivo</a></p>`;
     } catch { /* el detalle sigue visible aunque falle el archivo */ }
   }
   const url = x.url || x.link || x.fileUrl;
@@ -200,8 +281,10 @@ async function abrir(x) {
   const apariciones = Array.isArray(x.appearances) && x.appearances.length
     ? `<h3>Servicios</h3><ul>${x.appearances.map(a =>
       `<li>${esc(a.date || '')} · ${esc(a.service || '')}${a.note ? ' · ' + esc(a.note) : ''}</li>`).join('')}</ul>` : '';
+  const rutaPdf = rutaPdfMisFichas(x.assetFile);
   const pdf = x.assetFile
-    ? `<p><b>PDF original:</b> ${esc(x.assetFile)}${x.pageCount ? ` · ${esc(x.pageCount)} páginas` : ''}<br><small>Conservado en la copia de seguridad de Biblioteca Platario; no se publica en la web.</small></p>` : '';
+    ? `<p><b>PDF:</b> ${esc(x.assetFile)}${x.pageCount ? ` · ${esc(x.pageCount)} páginas` : ''}<br><small>Guardado en privado en Biblioteca; se abre con tu sesión, dentro de la app.</small></p>
+       ${rutaPdf ? `<p><button class="primario" data-pdf="${esc(rutaPdf)}">Abrir PDF</button></p>` : ''}` : '';
   const datosIdea = [x.seccion, x.plataforma, x.fuente, x.autor,
     x.estado === 'sugerida' ? 'Por revisar' : x.estado,
     x.favorito ? 'Favorita' : '', x.etiquetas].filter(Boolean).join(' · ');
@@ -225,6 +308,17 @@ document.addEventListener('click', e => {
     decisiones[d.dataset.decision] = d.dataset.valor;
     guardar('fusion.decisiones', decisiones);
     pintar();
+    return;
+  }
+  const bp = e.target.closest('[data-pdf]');
+  if (bp) {
+    if (!sesion?.refreshToken) {
+      estado('Entra en Biblioteca para abrir el PDF: está guardado en privado.');
+      $('#login').showModal();
+      return;
+    }
+    const tit = $('#detalleContenido h2')?.textContent || 'PDF';
+    abrirPdf(bp.dataset.pdf, tit);
     return;
   }
   const c = e.target.closest('[data-id]');
