@@ -57,5 +57,8 @@ jobs:
 
       # Si falta Blaze, activar APIs o el secreto, la web ya queda publicada
       # y la app usa el Worker de reserva; este paso deja el error visible.
+      - name: Instalar dependencias del lector
+        run: npm install --prefix functions --no-audit --no-fund
+
       - name: Publicar lector en Firebase Functions
         run: npx --yes firebase-tools deploy --only functions:lectorBiblioteca --project biblioteca-cocina --non-interactive
