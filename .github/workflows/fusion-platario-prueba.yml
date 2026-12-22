@@ -1,0 +1,78 @@
+name: Fusión Platario-Biblioteca (prueba)
+
+# Solo rama de prueba: instalables separados, sin desplegar producción.
+on:
+  push:
+    branches: [prueba/fusion-platario-biblioteca]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: fusion-prueba } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm test
+      - run: node --check www/app.js && node --check www/logic.js
+
+  android:
+    needs: checks
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: fusion-prueba } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: fusion-prueba/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - name: Clave de firma
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          mkdir -p ~/.android
+          if [ -n "$DEBUG_KEYSTORE_B64" ]; then echo "$DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore;
+          else keytool -genkeypair -v -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"; fi
+      - run: npx cap add android && npx cap sync android && chmod +x android/gradlew
+      - uses: gradle/actions/setup-gradle@v4
+      - run: |
+          sed -i 's/networkTimeout=[0-9]*/networkTimeout=120000/' android/gradle/wrapper/gradle-wrapper.properties
+          cd android
+          for i in 1 2 3; do ./gradlew assembleDebug && exit 0; sleep 20; done; exit 1
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk Biblioteca-Platario-prueba.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: fusion-android, path: fusion-prueba/Biblioteca-Platario-prueba.apk, retention-days: 7 }
+
+  windows:
+    needs: checks
+    runs-on: windows-latest
+    defaults: { run: { working-directory: fusion-prueba/windows } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: fusion-prueba/windows/package-lock.json }
+      - name: Copiar la web dentro del instalador
+        shell: bash
+        run: rm -rf www && cp -r ../www www
+      - run: npm ci
+      - run: npm run dist
+      - uses: actions/upload-artifact@v4
+        with: { name: fusion-windows, path: fusion-prueba/windows/dist/Biblioteca-Platario-prueba-instalador.exe, retention-days: 7 }
+
+  publicar:
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: descargas }
+      - name: Prerelease de prueba
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view fusion-platario-prueba --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create fusion-platario-prueba --repo "$GITHUB_REPOSITORY" --prerelease --target prueba/fusion-platario-biblioteca --title "Biblioteca Platario (prueba)" --notes "Fusión en prueba: Platos, Recetas, Ideas, Documentos y duplicados por revisar. Sin migrar ni borrar datos."
+          gh release upload fusion-platario-prueba descargas/fusion-android/Biblioteca-Platario-prueba.apk descargas/fusion-windows/Biblioteca-Platario-prueba-instalador.exe --repo "$GITHUB_REPOSITORY" --clobber

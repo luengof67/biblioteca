@@ -1,0 +1,1 @@
+export const firebaseConfig={"apiKey": "AIzaSyDLe7TRJQFFxfTAvHwhqwrhcgK6JQaHhvA", "authDomain": "biblioteca-cocina.firebaseapp.com", "projectId": "biblioteca-cocina", "storageBucket": "biblioteca-cocina.firebasestorage.app", "messagingSenderId": "659918832996", "appId": "1:659918832996:web:d893cdbac5322d80fce671"};
