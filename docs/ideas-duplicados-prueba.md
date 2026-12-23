@@ -1,8 +1,6 @@
-# Guardar ideas y sincronizar duplicados (prueba)
+# Guardar ideas y sincronizar duplicados
 
-Rama `prueba/ideas-duplicados`. No toca producción: ni web, ni reglas
-desplegadas, ni release definitiva. Instalables `.prueba` al lado de la
-definitiva.
+Definitivo en Biblioteca Platario (aprobado por Jose el 23 dic 2026).
 
 ## Qué hace
 - **Añadir idea** (botón arriba) y, dentro de cada idea, **Guardar idea** /
@@ -14,17 +12,9 @@ definitiva.
   borra ni oculta ninguna ficha. Las decisiones locales anteriores de ese
   aparato se suben al entrar si aún no están sincronizadas.
 
-## Cómo se guarda (sin desplegar reglas nuevas)
+## Cómo se guarda
 Como documentos internos de la colección `documentos` con categoría
-`platario-idea` / `platario-duplicado` y centro vacío. Con las reglas ya
-desplegadas: solo cuentas en `permitidos` leen y solo admin/editor
-escriben. La Biblioteca clásica los oculta (filtro `platario-` en esta rama;
-en producción aún se verían en «Todas» hasta fusionar).
-`firestore.rules` en esta rama añade validación estricta de esos campos;
-se desplegará solo al fusionar a `main` con el sí de Jose.
-
-## Antes de fusionar
-- Restaurar identidad definitiva (paquete y nombres sin `.prueba`).
-- Retirar el workflow de prueba y su prerelease.
-- Jose prueba: guardar una idea en un aparato y verla en otro; marcar una
-  decisión de duplicado y verla en el otro.
+`platario-idea` / `platario-duplicado` y centro vacío. Solo cuentas en
+`permitidos` leen y solo admin/editor escriben; `firestore.rules` valida
+estrictamente esos campos. La Biblioteca clásica los oculta (filtro
+`platario-`).
