@@ -66,3 +66,17 @@ test('firestore REST', () => {
     { id: 'abc', title: 'Sopa', tags: ['menú'] },
   );
 });
+
+import { rutaPdfMisFichas, esRutaPdf } from '../../public/platario/logic.js';
+
+test('ruta privada de los PDF de Mis fichas', () => {
+  assert.equal(
+    rutaPdfMisFichas('ficha-menu-nochebuena-policia-local.pdf'),
+    'archivos/mis-fichas-ficha-menu-nochebuena-policia-local.pdf',
+  );
+  assert.equal(rutaPdfMisFichas('../secreto.pdf'), 'archivos/mis-fichas-secreto.pdf');
+  assert.equal(rutaPdfMisFichas('foto.png'), '');
+  assert.equal(rutaPdfMisFichas(''), '');
+  assert.equal(esRutaPdf('archivos/x.PDF'), true);
+  assert.equal(esRutaPdf('archivos/x.jpg'), false);
+});
