@@ -2,7 +2,8 @@ import { firebaseConfig as cfg } from './config.js';
 import {
   norm, titulo, duplicados, clasificarImportacion, docFirestore,
   unirSinDuplicar, sesionDesdeLogin, sesionDesdeRenovacion, tokenVigente,
-  rutaPdfMisFichas, esRutaPdf,
+  rutaPdfMisFichas, esRutaPdf, claveRegistro,
+  CAT_IDEA, CAT_DUPLICADO, esDocPlatario, idDocumentoPlatario, camposFirestore,
 } from './logic.js';
 
 const $ = s => document.querySelector(s);
@@ -23,7 +24,11 @@ let platario = [];
 let espacios = { ideas: [], documents: [], dishes: [], links: [] };
 let biblioteca = [];
 let importado = leer('fusion.importado', { platos: [], ideas: [], documentos: [], enlaces: [] });
-let decisiones = leer('fusion.decisiones', {});
+let decisionesLocal = leer('fusion.decisiones', {});
+let decisionesSync = {};
+let ideasGuardadas = [];
+let detalleActual = null;
+const decisiones = () => ({ ...decisionesLocal, ...decisionesSync });
 let sesion = leer('bibliotecaPlatario.sesion', null);
 
 const conFuente = (xs, fuente) => (xs || []).map((x, i) => ({
@@ -48,9 +53,12 @@ function fuentes() {
   const recetas = documentos.filter(d =>
     ['recetas', 'fichas', 'Fichas'].includes(d.cat || d.category) ||
     d.ingredientes || d.pasos || d.receta);
+  const guardadas = conFuente(ideasGuardadas, 'Ideas guardadas');
+  const clavesGuardadas = new Set(guardadas.map(claveRegistro));
   const ideas = [
-    ...conFuente(espacios.ideas, 'Ideario'),
-    ...conFuente(importado.ideas, 'Ideas importadas'),
+    ...guardadas,
+    ...conFuente(espacios.ideas, 'Ideario').filter(x => !clavesGuardadas.has(claveRegistro(x))),
+    ...conFuente(importado.ideas, 'Ideas importadas').filter(x => !clavesGuardadas.has(claveRegistro(x))),
   ];
   return { platos, recetas, ideas, documentos };
 }
@@ -101,8 +109,8 @@ function pintar() {
       <h2>${esc(titulo(d.a))}</h2>
       <div class="meta">${esc(d.a.fuente)} ↔ ${esc(d.b.fuente)}: ${esc(titulo(d.b))}</div>
       <div class="fila">${['Manda la primera', 'Manda la segunda', 'Conservar ambas']
-        .map(o => `<button data-decision="${esc(d.id)}" data-valor="${o}" class="${decisiones[d.id] === o ? 'primario' : ''}">${o}</button>`).join('')}</div>
-      <small>La decisión solo se guarda en este aparato; no fusiona ni borra datos.</small>
+        .map(o => `<button data-decision="${esc(d.id)}" data-valor="${o}" class="${decisiones()[d.id] === o ? 'primario' : ''}">${o}</button>`).join('')}</div>
+      <small>Se guarda con tu sesión de Biblioteca y se ve en tus otros aparatos; no fusiona ni borra ninguna ficha.</small>
     </article>`).join('')
       : '<div class="vacio"><b>Sin duplicados por revisar</b><p>Entra en Biblioteca para cruzar también sus recetas y documentos.</p></div>';
     return;
@@ -112,7 +120,7 @@ function pintar() {
   $('#lista').innerHTML = xs.length
     ? xs.slice(0, 500).map(tarjeta).join('')
     : `<div class="vacio"><b>Nada que enseñar todavía</b><p>${vista === 'ideas'
-      ? 'Las ideas de Ideario vienen incluidas; también puedes importar otra copia JSON.'
+      ? 'Las ideas de Ideario vienen incluidas. Toca «Añadir idea» para guardar una nueva con tu sesión.'
       : 'Entra en Biblioteca o importa una copia JSON.'}</p></div>`;
   if (xs.length > 500) estado(`Se enseñan 500 de ${xs.length}; busca para acotar.`);
 }
@@ -178,11 +186,88 @@ async function cargarBiblioteca(reintento = true) {
     docs.push(...(j.documents || []).map(docFirestore));
     page = j.nextPageToken || '';
   } while (page);
-  biblioteca = docs.filter(d => !d.borrado);
+  const vivos = docs.filter(d => !d.borrado);
+  ideasGuardadas = vivos.filter(d => d.cat === CAT_IDEA).map(d => ({
+    ...d, titulo: d.title, estado: 'guardada', favorito: Boolean(d.favorito),
+  }));
+  decisionesSync = Object.fromEntries(
+    vivos.filter(d => d.cat === CAT_DUPLICADO && d.clave && d.valor).map(d => [d.clave, d.valor]),
+  );
+  biblioteca = vivos.filter(d => !esDocPlatario(d));
   $('#sesion').textContent = 'Salir de Biblioteca';
-  estado(`${biblioteca.length} documentos de Biblioteca leídos. Sesión guardada; no tienes que entrar cada vez.`);
+  estado(`${biblioteca.length} documentos de Biblioteca leídos · ${ideasGuardadas.length} ideas guardadas · ${Object.keys(decisionesSync).length} decisiones de duplicados sincronizadas.`);
+  // Decisiones tomadas antes en este aparato y aún no sincronizadas: subirlas.
+  for (const [clave, valor] of Object.entries(decisionesLocal)) {
+    if (!(clave in decisionesSync)) guardarDecision(clave, valor).catch(() => {});
+  }
 }
 
+
+// ---- Guardar ideas y decisiones con la sesión de Biblioteca ----
+// Van como documentos internos platario-* (ver logic.js): solo cuentas
+// permitidas leen y solo admin/editor escriben, con las reglas ya vigentes.
+async function guardarDocumento(id, datos) {
+  const token = await tokenBiblioteca().catch(() => '');
+  if (!token) throw new Error('sin-sesion');
+  const mascara = Object.keys(datos)
+    .map(k => 'updateMask.fieldPaths=' + encodeURIComponent(k)).join('&');
+  const r = await fetchConLimite(
+    `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/documentos/${encodeURIComponent(id)}?${mascara}`,
+    {
+      method: 'PATCH',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields: camposFirestore(datos) }),
+    },
+  );
+  if (!r.ok) throw new Error('Biblioteca respondió ' + r.status);
+}
+
+function pedirSesion(accion) {
+  estado(`Entra en Biblioteca para ${accion}: se guarda con tu sesión y se ve en tus otros aparatos.`);
+  $('#login').showModal();
+}
+
+async function guardarIdea(x, favorito) {
+  if (!sesion?.refreshToken) { pedirSesion('guardar la idea'); return false; }
+  const clave = claveRegistro(x);
+  const datos = {
+    title: titulo(x).slice(0, 200),
+    cat: CAT_IDEA,
+    centro: '',
+    clave,
+    url: String(x.url || x.link || '').slice(0, 2000),
+    desc: String(x.desc || x.descripcion || x.description || x.toque || x.nota || '').slice(0, 2000),
+    seccion: String(x.seccion || 'Platos').slice(0, 60),
+    autor: String(x.autor || '').slice(0, 200),
+    plataforma: String(x.plataforma || x.fuente || '').slice(0, 100),
+    estado: 'guardada',
+    favorito: Boolean(favorito),
+    editadoPor: sesion.email || '',
+    textoBuscable: norm([titulo(x), x.desc, x.seccion, x.autor].filter(Boolean).join(' ')).slice(0, 5000),
+  };
+  await guardarDocumento(idDocumentoPlatario('idea', clave), datos);
+  const guardada = { ...datos, id: idDocumentoPlatario('idea', clave), titulo: datos.title };
+  ideasGuardadas = [guardada, ...ideasGuardadas.filter(i => claveRegistro(i) !== clave)];
+  estado(favorito ? 'Idea guardada como favorita; ya se ve en tus otros aparatos.'
+    : 'Idea guardada con tu sesión; ya se ve en tus otros aparatos.');
+  pintar();
+  return true;
+}
+
+async function guardarDecision(clave, valor) {
+  decisionesLocal[clave] = valor;
+  guardar('fusion.decisiones', decisionesLocal);
+  if (!sesion?.refreshToken) return;
+  await guardarDocumento(idDocumentoPlatario('dup', clave), {
+    title: ('Duplicado: ' + clave).slice(0, 200),
+    cat: CAT_DUPLICADO,
+    centro: '',
+    clave,
+    valor,
+    editadoPor: sesion.email || '',
+  });
+  decisionesSync[clave] = valor;
+}
 
 // ---- Visor PDF dentro de la app (PDF.js, cargado solo al abrir un PDF) ----
 // Los PDF se piden al Storage privado con el token de la sesión guardada;
@@ -289,6 +374,12 @@ async function abrir(x) {
     x.estado === 'sugerida' ? 'Por revisar' : x.estado,
     x.favorito ? 'Favorita' : '', x.etiquetas].filter(Boolean).join(' · ');
 
+  detalleActual = x;
+  const esIdea = /Ideario|Ideas/.test(x.fuente || '');
+  const botonesIdea = esIdea ? `<div class="fila" style="justify-content:flex-start;margin:12px 0">
+    <button class="primario" data-guardar-idea>Guardar idea</button>
+    <button data-favorita-idea>${x.favorito ? 'Quitar de favoritas' : 'Marcar favorita'}</button></div>
+    <p><small>Se guarda con tu sesión de Biblioteca y aparece en móvil, PC y web.</small></p>` : '';
   $('#detalleContenido').innerHTML = `<span class="fuente">${esc(x.fuente)}</span>
     <h2>${esc(titulo(x))}</h2>
     ${datosIdea ? `<p class="meta">${esc(datosIdea)}</p>` : ''}
@@ -296,7 +387,7 @@ async function abrir(x) {
     ${x.ingredientes ? `<h3>Ingredientes (${esc(x.raciones || 10)} raciones)</h3><ul>${x.ingredientes.map(i => `<li>${esc(i.c)} ${esc(i.u)} ${esc(i.n)}</li>`).join('')}</ul>` : ''}
     ${x.pasos ? `<h3>Elaboración</h3><ol>${x.pasos.map(p => `<li>${esc(p)}</li>`).join('')}</ol>` : ''}
     ${x.pase ? `<p><b>Pase:</b> ${esc(x.pase)}</p>` : ''}
-    ${apariciones}${pdf}${enlace}${extra}`;
+    ${botonesIdea}${apariciones}${pdf}${enlace}${extra}`;
   $('#detalle').showModal();
 }
 
@@ -305,9 +396,26 @@ document.addEventListener('click', e => {
   if (t) { vista = t.dataset.vista; pintar(); return; }
   const d = e.target.closest('[data-decision]');
   if (d) {
-    decisiones[d.dataset.decision] = d.dataset.valor;
-    guardar('fusion.decisiones', decisiones);
+    decisionesLocal[d.dataset.decision] = d.dataset.valor;
+    guardar('fusion.decisiones', decisionesLocal);
     pintar();
+    if (!sesion?.refreshToken) { pedirSesion('sincronizar la decisión'); return; }
+    estado('Guardando la decisión con tu sesión…');
+    guardarDecision(d.dataset.decision, d.dataset.valor)
+      .then(() => { estado('Decisión guardada; se ve en tus otros aparatos. No se ha fusionado ni borrado ninguna ficha.'); pintar(); })
+      .catch(err => estado('La decisión quedó en este aparato, pero no se pudo sincronizar: ' + err.message));
+    return;
+  }
+  if (e.target.closest('[data-guardar-idea]') && detalleActual) {
+    guardarIdea(detalleActual, Boolean(detalleActual.favorito))
+      .then(ok => { if (ok) $('#detalle').close(); })
+      .catch(err => estado('No se pudo guardar la idea: ' + err.message));
+    return;
+  }
+  if (e.target.closest('[data-favorita-idea]') && detalleActual) {
+    guardarIdea(detalleActual, !detalleActual.favorito)
+      .then(ok => { if (ok) $('#detalle').close(); })
+      .catch(err => estado('No se pudo guardar la idea: ' + err.message));
     return;
   }
   const bp = e.target.closest('[data-pdf]');
@@ -359,6 +467,8 @@ $('#sesion').onclick = () => {
   if (sesion?.refreshToken) {
     guardarSesion(null);
     biblioteca = [];
+    ideasGuardadas = [];
+    decisionesSync = {};
     estado('Sesión cerrada en este aparato.');
     pintar();
   } else {
@@ -391,6 +501,30 @@ $('#loginForm').addEventListener('submit', async e => {
     estado('No se pudo entrar o leer Biblioteca: ' + err.message);
   }
   pintar();
+});
+
+$('#anadirIdea').onclick = () => {
+  if (!sesion?.refreshToken) { pedirSesion('guardar ideas'); return; }
+  $('#ideaForm').reset();
+  $('#ideaDialogo').showModal();
+};
+$('#ideaForm').addEventListener('submit', async e => {
+  if (e.submitter?.value !== 'guardar') return;
+  e.preventDefault();
+  const x = {
+    titulo: $('#ideaTitulo').value.trim(),
+    url: $('#ideaUrl').value.trim(),
+    seccion: $('#ideaSeccion').value,
+    desc: $('#ideaDesc').value.trim(),
+    autor: $('#ideaAutor').value.trim(),
+    favorito: $('#ideaFavorita').checked,
+  };
+  if (!x.titulo) return;
+  try {
+    if (await guardarIdea(x, x.favorito)) { $('#ideaDialogo').close(); vista = 'ideas'; pintar(); }
+  } catch (err) {
+    estado('No se pudo guardar la idea: ' + err.message);
+  }
 });
 
 estado('Cargando Biblioteca Platario…');

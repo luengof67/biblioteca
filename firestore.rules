@@ -76,7 +76,23 @@ service cloud.firestore {
               && (!('ingredientes' in d.receta) || d.receta.ingredientes is list)
               && (!('pasos' in d.receta) || d.receta.pasos is list)
               && (!('alergenos' in d.receta) || d.receta.alergenos is list)))
-        && auditoriaValida(d);
+        && auditoriaValida(d)
+        // Documentos internos de Biblioteca Platario (ideas guardadas y
+        // decisiones de duplicados): centro vacío para que los lean todas
+        // las cuentas permitidas; escribir sigue siendo admin/editor.
+        && (!(d.cat in ['platario-idea', 'platario-duplicado'])
+            || (d.get('centro', '') == ''
+              && d.clave is string && d.clave.size() > 0 && d.clave.size() <= 500))
+        && (d.cat != 'platario-idea'
+            || (d.estado == 'guardada' && d.favorito is bool
+              && (!('url' in d) || d.url == '' || (d.url is string && d.url.size() <= 2000
+                    && d.url.matches('https?://.*')))
+              && (!('desc' in d) || (d.desc is string && d.desc.size() <= 2000))
+              && (!('seccion' in d) || (d.seccion is string && d.seccion.size() <= 60))
+              && (!('autor' in d) || (d.autor is string && d.autor.size() <= 200))
+              && (!('plataforma' in d) || (d.plataforma is string && d.plataforma.size() <= 100))))
+        && (d.cat != 'platario-duplicado'
+            || d.valor in ['Manda la primera', 'Manda la segunda', 'Conservar ambas']);
     }
 
     // Lista de cuentas autorizadas: nadie la puede tocar desde la app.

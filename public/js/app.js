@@ -224,8 +224,8 @@ function subscribeDocs(user){
   const q = consultaCentro(COL, "centro", "createdAt", "desc");
   unsub = onSnapshot(q, { includeMetadataChanges:true }, snap => {
     const todos = ordenarPor(snap.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:"estimate" }), _pend:d.metadata.hasPendingWrites })), "createdAt", "desc");
-    DOCS = todos.filter(d => !d.borrado);
-    BORRADOS.documentos = todos.filter(d => d.borrado);
+    DOCS = todos.filter(d => !d.borrado && !String(d.cat || '').startsWith('platario-'));
+    BORRADOS.documentos = todos.filter(d => d.borrado && !String(d.cat || '').startsWith('platario-'));
     setOffline(!navigator.onLine);
     render();
   }, err => {

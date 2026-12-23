@@ -3,11 +3,21 @@
 <nav id="tabs"></nav><main>
 <section class="herramientas"><input id="buscar" type="search" placeholder="Buscar plato, receta, idea o documento…">
 <select id="centro"><option value="todos">Ambos centros</option><option value="guadiana">Hotel Guadiana</option><option value="hotel2">Hotel Cumbria</option></select>
+<button id="anadirIdea" class="primario">Añadir idea</button>
 <label class="boton">Importar copia JSON<input id="importar" type="file" accept=".json,application/json" hidden></label></section>
 <p id="estado" role="status"></p><section id="lista" class="lista"></section></main>
 <dialog id="detalle"><button id="cerrar" aria-label="Cerrar">×</button><div id="detalleContenido"></div></dialog>
 <dialog id="visor"><div class="visorCabecera"><h2 id="visorTitulo">PDF</h2><button id="visorCerrar" aria-label="Cerrar visor">×</button></div>
 <div class="visorBarra"><button id="visorAnterior">‹ Anterior</button><span id="visorPagina">Cargando PDF…</span><button id="visorSiguiente">Siguiente ›</button><button id="visorMenos" aria-label="Alejar">−</button><button id="visorMas" aria-label="Acercar">+</button><a id="visorFuera" href="#" target="_blank" rel="noopener">Abrir fuera</a></div>
 <div id="visorCuerpo"><canvas id="visorCanvas"></canvas></div></dialog>
-<dialog id="login"><form method="dialog" id="loginForm"><h2>Entrar en Biblioteca</h2><p>Entras una vez y la sesión queda guardada en este aparato. Biblioteca se lee sin crear, cambiar ni borrar nada.</p><label>Correo<input id="email" type="email" autocomplete="username" required></label><label>Contraseña<input id="password" type="password" autocomplete="current-password" required></label><div class="fila"><button value="cancelar" formnovalidate>Cancelar</button><button class="primario" value="entrar">Entrar</button></div></form></dialog>
+<dialog id="login"><form method="dialog" id="loginForm"><h2>Entrar en Biblioteca</h2><p>Entras una vez y la sesión queda guardada en este aparato. Tus ideas guardadas y tus decisiones de duplicados se guardan con esta sesión y se ven en móvil, PC y web.</p><label>Correo<input id="email" type="email" autocomplete="username" required></label><label>Contraseña<input id="password" type="password" autocomplete="current-password" required></label><div class="fila"><button value="cancelar" formnovalidate>Cancelar</button><button class="primario" value="entrar">Entrar</button></div></form></dialog>
+<dialog id="ideaDialogo"><form method="dialog" id="ideaForm"><h2>Añadir idea</h2>
+<p>Se guarda con tu sesión de Biblioteca y aparece en tus otros aparatos.</p>
+<label>Título<input id="ideaTitulo" required maxlength="200" placeholder="Ej.: Tataki con ponzu y sésamo"></label>
+<label>Enlace (opcional)<input id="ideaUrl" type="url" placeholder="https://…"></label>
+<label>Sección<select id="ideaSeccion"><option>Platos</option><option>Recetas</option><option>Vídeos</option><option>Artículos</option><option>Pósters / emplatados</option><option>Técnicas</option><option>Postres</option></select></label>
+<label>Autor o fuente (opcional)<input id="ideaAutor" maxlength="200"></label>
+<label>Nota (opcional)<input id="ideaDesc" maxlength="2000"></label>
+<label><input id="ideaFavorita" type="checkbox" style="width:auto"> Marcar favorita</label>
+<div class="fila"><button value="cancelar" formnovalidate>Cancelar</button><button class="primario" value="guardar">Guardar idea</button></div></form></dialog>
 <script type="module" src="app.js"></script></body></html>

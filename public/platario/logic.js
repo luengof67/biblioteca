@@ -124,3 +124,38 @@ export function rutaPdfMisFichas(assetFile) {
 }
 
 export const esRutaPdf = ruta => /\.pdf$/i.test(String(ruta || ''));
+
+// Ideas guardadas y decisiones de duplicados se sincronizan como documentos
+// de Biblioteca con categoría interna platario-* (la Biblioteca clásica los
+// oculta). Así la prueba usa las reglas ya desplegadas: solo cuentas en
+// "permitidos" leen y solo admin/editor escriben; no hace falta desplegar
+// reglas nuevas para probarlo. Al fusionar, firestore.rules añade la
+// validación estricta de estos campos.
+export const CAT_IDEA = 'platario-idea';
+export const CAT_DUPLICADO = 'platario-duplicado';
+export const esDocPlatario = d => [CAT_IDEA, CAT_DUPLICADO].includes(d?.cat);
+
+export function idDocumentoPlatario(tipo, clave) {
+  const s = String(clave || '');
+  let h1 = 0x811c9dc5, h2 = 0x01000193;
+  for (let i = 0; i < s.length; i++) {
+    h1 = Math.imul(h1 ^ s.charCodeAt(i), 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ s.charCodeAt(s.length - 1 - i), 0x85ebca6b) >>> 0;
+  }
+  return `${tipo}-${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
+}
+
+export function valorAFirestore(v) {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (typeof v === 'boolean') return { booleanValue: v };
+  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(valorAFirestore) } };
+  if (typeof v === 'object') {
+    return { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, valorAFirestore(x)])) } };
+  }
+  return { stringValue: String(v) };
+}
+
+export const camposFirestore = obj => Object.fromEntries(
+  Object.entries(obj).filter(([, v]) => v !== undefined).map(([k, v]) => [k, valorAFirestore(v)]),
+);
