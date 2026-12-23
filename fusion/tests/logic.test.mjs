@@ -80,3 +80,17 @@ test('ruta privada de los PDF de Mis fichas', () => {
   assert.equal(esRutaPdf('archivos/x.PDF'), true);
   assert.equal(esRutaPdf('archivos/x.jpg'), false);
 });
+
+import { CAT_IDEA, esDocPlatario, idDocumentoPlatario, camposFirestore } from '../../public/platario/logic.js';
+
+test('ideas y duplicados sincronizados: id estable y campos Firestore', () => {
+  assert.equal(idDocumentoPlatario('idea', 'https://x.es/a'), idDocumentoPlatario('idea', 'https://x.es/a'));
+  assert.notEqual(idDocumentoPlatario('idea', 'a'), idDocumentoPlatario('dup', 'a'));
+  assert.equal(esDocPlatario({ cat: CAT_IDEA }), true);
+  assert.equal(esDocPlatario({ cat: 'recetas' }), false);
+  assert.deepEqual(camposFirestore({ title: 'Sopa', favorito: true, n: 2, x: undefined }), {
+    title: { stringValue: 'Sopa' },
+    favorito: { booleanValue: true },
+    n: { integerValue: '2' },
+  });
+});
