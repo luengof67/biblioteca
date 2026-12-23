@@ -1,6 +1,6 @@
 {
   "name": "biblioteca-platario-windows",
-  "productName": "Biblioteca Platario (prueba)",
+  "productName": "Biblioteca Platario",
   "version": "1.0.0",
   "description": "Biblioteca Platario · platos, recetas, ideas y documentos",
   "author": "luengof67",
@@ -15,8 +15,8 @@
     "electron-builder": "^26.0.0"
   },
   "build": {
-    "appId": "com.joseluengo.bibliotecaplatario.prueba",
-    "productName": "Biblioteca Platario (prueba)",
+    "appId": "com.joseluengo.bibliotecaplatario",
+    "productName": "Biblioteca Platario",
     "directories": {
       "output": "dist"
     },
@@ -48,11 +48,11 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Biblioteca Platario (prueba)",
-      "artifactName": "Biblioteca-Platario-prueba-instalador.${ext}"
+      "shortcutName": "Biblioteca Platario",
+      "artifactName": "Biblioteca-Platario-instalador.${ext}"
     },
     "portable": {
-      "artifactName": "Biblioteca-Platario-prueba-portable.${ext}"
+      "artifactName": "Biblioteca-Platario-portable.${ext}"
     }
   }
 }
