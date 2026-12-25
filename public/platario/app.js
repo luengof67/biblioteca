@@ -1186,7 +1186,7 @@ function abrirPedido(provId, pedidoId = null) {
   const ps = prov.productos || [];
   $('#pedProductos').innerHTML = ps.map((p, i) => `
     <div class="pedFila"><div>${esc(p.n)}<div class="meta">${esc([p.f, p.p].filter(Boolean).join(' · '))}</div></div>
-    <input data-i="${i}" inputmode="decimal" placeholder="—" aria-label="Cantidad de ${esc(p.n)}"></div>`).join('')
+    <input data-i="${i}" type="text" inputmode="text" placeholder="Ej. 1 caja" aria-label="Cantidad de ${esc(p.n)}"></div>`).join('')
     || '<p class="meta">Sin productos en la ficha: escribe el pedido en «Otros productos».</p>';
   const extra = [...(original?.extra || []).map(x =>
     typeof x === 'object' && x ? [x.q, x.n].filter(Boolean).join(' ') : String(x))];
@@ -1421,7 +1421,7 @@ function pintarRecepcion() {
     const dif = precioDifiere(l.precio, l.precioAlbaran);
     return `<div class="recFila">
       <div>${esc(l.producto)}<div class="meta">Pedido: ${esc(l.pedida || '—')}${l.precio ? ' · ' + esc(l.precio) : ''}${l.leida ? (l.origenLinea === 'paquete' ? ' · del paquete, revísalo' : ' · leído del albarán, revísalo') : ''}${l.lote ? ' · lote ' + esc(l.lote) : ''}${l.caducidad ? ' · caduca ' + esc(l.caducidad) : ''}</div></div>
-      <input data-recibida="${i}" value="${esc(l.recibida)}" placeholder="Recibido" aria-label="Cantidad recibida de ${esc(l.producto)}" ${editable ? '' : 'disabled'}>
+      <input data-recibida="${i}" type="text" inputmode="text" value="${esc(l.recibida)}" placeholder="Ej. 1 caja" aria-label="Cantidad recibida de ${esc(l.producto)}" ${editable ? '' : 'disabled'}>
       ${auto && est !== 'danado'
         ? `<span><b>${REC_EST_TXT[est]}</b></span>`
         : `<select data-manual="${i}" aria-label="Estado de ${esc(l.producto)}" ${editable ? '' : 'disabled'}>
@@ -1708,7 +1708,7 @@ function pintarHoja() {
       </select></label>
       ${g.lineas.map((l, li) => `<div class="recFila" data-l="${li}">
         <label><input type="checkbox" data-on ${l.on ? 'checked' : ''} style="width:auto"> Pedir</label>
-        <input data-q value="${esc(l.q)}" placeholder="Cant." aria-label="Cantidad">
+        <input data-q type="text" inputmode="text" value="${esc(l.q)}" placeholder="Ej. 1 caja" aria-label="Cantidad">
         <input data-n value="${esc(l.n)}" aria-label="Producto">
         <span class="meta">${esc(l.nota || '')}</span>
       </div>`).join('')}

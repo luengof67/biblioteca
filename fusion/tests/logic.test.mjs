@@ -405,3 +405,45 @@ test('foto de hoja a lista: revisión con marcada, repetida y ya en lista', () =
   assert.equal(textoCompraDesdeFoto(lineas[1], ''), '3 docenas huevos (?) · grandes');
   assert.equal(textoCompraDesdeFoto(lineas[0], 'Aldo'), '2 kg cebolla · Aldo');
 });
+
+test('cantidad con letras: «1 caja» se guarda tal cual y el total no se rompe', () => {
+  // Jose, 26-12-2026: en la ficha del pedido solo salían números y no
+  // podía poner «1 caja» de huevos. La cantidad es texto libre (q) en el
+  // mismo formato de siempre; el estimado saca el número si puede.
+  const d = datosPedido(
+    [
+      { n: 'Huevos', f: 'caja', p: '12,50 €' },
+      { n: 'Pan mini burger', f: 'caja', p: '' },
+      { n: 'Soja', f: 'botella', p: '3,00 €' },
+      { n: 'Queso', f: 'kg', p: '10,00 €/kg' },
+      { n: 'Hielo', f: 'bolsa', p: '2 €' },
+    ],
+    ['1 caja', '14 cajas', '6 botellas', '2,5 kg', 3],
+    '',
+  );
+  assert.deepEqual(d.lineas.map(l => l.q), ['1 caja', '14 cajas', '6 botellas', '2,5 kg', '3']);
+  assert.equal(d.lineas[0].imp, 12.5);
+  assert.equal(d.lineas[1].imp, null); // sin precio: no se inventa importe
+  assert.equal(d.lineas[2].imp, 18);
+  assert.equal(d.lineas[3].imp, 25);
+  assert.equal(d.lineas[4].imp, 6); // cantidad guardada como número sigue valiendo
+  assert.equal(d.total, 61.5);
+  assert.equal(d.sinPrecio, 1);
+  const txt = textoPedido({ centroNombre: 'Hotel Guadiana', lineas: d.lineas, extra: [] });
+  assert.match(txt, /- 1 caja · Huevos/);
+  // Lista de la compra → pedidos y recepción entienden la unidad en letras.
+  assert.deepEqual(separarCantidadCompra('1 caja de huevos'), { q: '1 caja', n: 'huevos' });
+  assert.deepEqual(separarCantidadCompra('6 botellas de soja'), { q: '6 botellas', n: 'soja' });
+  assert.equal(estadoLineaRecepcion('1 caja', '1 caja'), 'ok');
+  assert.equal(estadoLineaRecepcion('6 botellas', '5 botellas'), 'falta');
+});
+
+test('cantidad con letras: ningún campo de cantidad fuerza teclado numérico', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const app = await readFile(new URL('../../public/platario/app.js', import.meta.url), 'utf8');
+  // El único inputmode decimal que queda es el importe apuntado (€).
+  assert.ok(!/data-i=.*inputmode="decimal"/.test(app), 'cantidad del pedido sin teclado decimal');
+  assert.ok(!/data-recibida=.*inputmode="decimal"/.test(app), 'recibido sin teclado decimal');
+  assert.ok(!/data-q .*inputmode="decimal"/.test(app), 'cantidad de foto/lista sin teclado decimal');
+  assert.match(app, /data-i="\$\{i\}" type="text" inputmode="text" placeholder="Ej\. 1 caja"/);
+});

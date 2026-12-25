@@ -488,6 +488,10 @@ const UNIDADES_CANT = {
   caja: 'caja', cajas: 'caja', bandeja: 'bandeja', bandejas: 'bandeja',
   bolsa: 'bolsa', bolsas: 'bolsa', paquete: 'paquete', paquetes: 'paquete',
   pieza: 'pieza', piezas: 'pieza', docena: 'docena', docenas: 'docena',
+  botella: 'botella', botellas: 'botella', lata: 'lata', latas: 'lata',
+  bote: 'bote', botes: 'bote', saco: 'saco', sacos: 'saco',
+  cubo: 'cubo', cubos: 'cubo', estuche: 'estuche', estuches: 'estuche',
+  garrafa: 'garrafa', garrafas: 'garrafa', tarro: 'tarro', tarros: 'tarro',
 };
 export function cantidadNum(txt) {
   const t = texto(txt);
@@ -537,7 +541,7 @@ export function lineasRecepcionDePedido(p) {
   for (const x of arr(p?.extra)) {
     const textoExtra = texto(typeof x === 'object' && x ? [x.q, x.n].filter(Boolean).join(' ') : x);
     let [q, resto] = partirCantidad(textoExtra);
-    const uni = q && resto.match(/^\s*(kg|kilos?|g|gr|l|litros?|ml|cl|uds?|unidades?|cajas?|bandejas?|bolsas?|paquetes?|piezas?|docenas?)\b/i);
+    const uni = q && resto.match(/^\s*(kg|kilos?|g|gr|l|litros?|ml|cl|uds?|unidades?|cajas?|bandejas?|bolsas?|paquetes?|piezas?|docenas?|botellas?|latas?|botes?|sacos?|cubos?|estuches?|garrafas?|tarros?)\b/i);
     if (uni) { q = `${q} ${uni[1].toLowerCase()}`; resto = resto.slice(uni[0].length); }
     const producto = (q ? resto.replace(/^\s*(de\s+)?/i, '') : textoExtra).trim() || textoExtra;
     lineas.push({ producto, pedida: q || '', precio: '' });
@@ -848,7 +852,7 @@ export function separarCantidadCompra(t) {
   const textoLinea = texto(t);
   let [q, resto] = partirCantidad(textoLinea);
   if (!q) return { q: '', n: textoLinea };
-  const uni = resto.match(/^\s*(kg|kilos?|g|gr|l|litros?|ml|cl|uds?|unidades?|cajas?|bandejas?|bolsas?|paquetes?|piezas?|docenas?)\b/i);
+  const uni = resto.match(/^\s*(kg|kilos?|g|gr|l|litros?|ml|cl|uds?|unidades?|cajas?|bandejas?|bolsas?|paquetes?|piezas?|docenas?|botellas?|latas?|botes?|sacos?|cubos?|estuches?|garrafas?|tarros?)\b/i);
   if (uni) {
     q = `${q} ${uni[1].toLowerCase()}`;
     resto = resto.slice(uni[0].length);

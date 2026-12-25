@@ -92,3 +92,19 @@ Qué comprobar en real:
 Al fusionar (solo con el sí de Jose tras probarla): restaurar identidad
 definitiva (paquete, nombre, título), quitar el workflow de prueba y su
 prerelease, desplegar Android/Windows/web y actualizar Descargario.
+
+## Cantidad con letras (26 dic 2026)
+
+Jose probó la tanda y en la ficha del pedido solo salían números: el
+campo de cantidad de cada producto llevaba `inputmode="decimal"` y
+Android abría el teclado numérico, sin poder escribir «1 caja» de
+huevos. Arreglado en la misma rama: cantidad del pedido, cantidad
+recibida en recepción y cantidad de pedido desde foto/lista son texto
+libre (`type="text"`, teclado normal, ejemplo «Ej. 1 caja»). La lista
+de la compra ya era texto libre entero («1 caja de huevos»). Se guarda
+tal cual en `q` (mismo formato que clásica y Serviciario, sin
+conversión); el estimado saca el número si puede y, si no hay precio,
+sigue «sin precio». Unidades en letras reconocidas al separar la
+cantidad (lista → pedidos, extras y recepción): kg, g, l, ml, ud,
+caja, bandeja, bolsa, paquete, pieza, docena, botella, lata, bote,
+saco, cubo, estuche, garrafa y tarro.
