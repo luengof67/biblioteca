@@ -1,7 +1,9 @@
-# Lista de la compra en Biblioteca Platario (tanda 3, prueba)
+# Lista de la compra en Biblioteca Platario (tanda 3)
 
-Rama `prueba/lista-compra` desde `main` (`cfc5965`, tandas 1 y 2 ya
-definitivas). Jose eligió seguir con esta tanda el 26 dic 2026. La
+Tanda 3 desde `main` (`cfc5965`, tandas 1 y 2 ya definitivas).
+Jose eligió seguir con esta tanda el 26 dic 2026, la probó en real
+(incluido el arreglo de cantidad con letras, «1 caja») y aprobó
+fusionarla y desplegarla ese mismo día. La
 Biblioteca clásica sigue viva como red de seguridad: retirarla es el
 último paso del plan, tras probar cada tanda en real en las dos cocinas.
 
@@ -25,7 +27,7 @@ Biblioteca clásica sigue viva como red de seguridad: retirarla es el
   foto. La conversión lista → pedidos de esta tanda es nueva, apoyada en
   los pedidos completos de la tanda 2.
 
-## Qué se consigue en la prueba
+## Qué se consigue
 
 Pestaña **Lista de la compra** en Platario, misma lista que la clásica:
 
@@ -62,36 +64,26 @@ Pestaña **Lista de la compra** en Platario, misma lista que la clásica:
   siendo instantánea; esto queda para la tanda de cierre si Jose lo pide.
 - Serviciario Compra no se toca ni se mezcla: es otra lista.
 
-## Prueba
+## Despliegue
 
-Identidad de prueba (`com.joseluengo.bibliotecaplatario.prueba`,
-«Biblioteca Platario (prueba)»), instalable al lado de la definitiva,
-firma estable (`DEBUG_KEYSTORE_B64`) y `versionCode` creciente
-(2000 + nº de compilación; la prueba anterior llegó a 1009). Prerelease
-`biblioteca-platario-lista-compra-prueba` con APK Android e
-instalador/portable Windows. Producción y web intactas.
+Definitiva con identidad `com.joseluengo.bibliotecaplatario` y nombre
+«Biblioteca Platario», firma estable (`DEBUG_KEYSTORE_B64`) y
+`versionCode` creciente. Release fija
+`biblioteca-platario-descargas` con APK Android e instalador/portable
+Windows; la web se publica en
+https://biblioteca-cocina.web.app/platario/. La Biblioteca clásica
+sigue viva: quedan las tandas 4 a 6 antes de retirarla.
 
 Qué comprobar en real:
 
-1. Instalar la prueba (encima de la prueba anterior si la hay) y entrar
-   en Biblioteca. Pestaña «Lista de la compra».
-2. Apuntar una cosa en Guadiana y otra en Cumbria (filtro de centro y
-   selector al apuntar); verlas en la Biblioteca clásica en su centro.
-   Apuntar otra desde la clásica y verla en Platario (Actualizar o
-   esperar unos segundos).
-3. Editar una línea, tacharla y destacharla; comprobarlo en la clásica.
-4. «Pasar a pedidos» con una línea de cada hotel: revisar proveedor,
-   dejar uno preparado y enviar otro por WhatsApp (hotel destacado);
-   ver los pedidos en la pestaña Pedidos, en la clásica y en Serviciario,
-   y las líneas tachadas en la lista de las dos apps.
-5. «Enviar la lista» y ver los bloques por hotel; foto de una hoja
-   escrita, revisar y añadir a la lista (y otra vez en modo pedidos).
-6. Si hay cuenta de cocina de un solo hotel o de solo lectura, comprobar
-   que solo ve su hotel y que la de solo lectura no puede editar.
-
-Al fusionar (solo con el sí de Jose tras probarla): restaurar identidad
-definitiva (paquete, nombre, título), quitar el workflow de prueba y su
-prerelease, desplegar Android/Windows/web y actualizar Descargario.
+1. Instalar la definitiva encima y entrar en Biblioteca. Pestaña
+   «Lista de la compra».
+2. Apuntar una cosa en Guadiana y otra en Cumbria; verlas en la
+   Biblioteca clásica en su centro y al revés (Actualizar o esperar
+   unos segundos).
+3. Pasar una línea a pedido y verlo en Pedidos y en Serviciario, con
+   la línea tachada en la lista.
+4. Crear un pedido con cantidad con letras («1 caja» de huevos).
 
 ## Cantidad con letras (26 dic 2026)
 
