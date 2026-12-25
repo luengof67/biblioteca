@@ -50,7 +50,7 @@ jobs:
           # («Aplicación no instalada»). Mejor fallar aquí en claro.
           if [ -z "$DEBUG_KEYSTORE_B64" ]; then echo "::error::Falta el secret DEBUG_KEYSTORE_B64 con la clave de firma estable"; exit 1; fi
           echo "$DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
-          keytool -list -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -i sha256 || true
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -iE "SHA-?256" || true
       - run: npx cap add android && npx cap sync android && chmod +x android/gradlew
       - name: Versión creciente en cada compilación
         run: |
