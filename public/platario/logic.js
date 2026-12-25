@@ -217,3 +217,63 @@ export function fichaProveedor(x) {
   ].filter(Boolean).join(' · ');
   return ficha;
 }
+
+// Pedidos: viven en la colección `pedidos` de Biblioteca (la clásica los
+// lee ahí y Serviciario escribe ahí desde la fuente única). Platario solo
+// los lee con la misma sesión y los pinta: no cambia formato ni reglas.
+// Total estimado (precios de la ficha, `total`) y total apuntado a mano
+// (`importeApuntadoTotal`) van siempre separados, nunca se mezclan.
+const numero = v => {
+  const n = typeof v === 'number' ? v : Number(String(v ?? '').replace(',', '.'));
+  return Number.isFinite(n) ? n : null;
+};
+
+export function prepararPedido(p) {
+  if (!p || typeof p !== 'object' || p.borrado) return null;
+  const lineas = arr(p.lineas)
+    .filter(l => l && typeof l === 'object')
+    .map(l => ({
+      q: texto(l.q), n: texto(l.n), f: texto(l.f),
+      p: numero(l.p), imp: numero(l.imp),
+    }));
+  const extra = arr(p.extra).map(x =>
+    texto(typeof x === 'object' && x ? [x.q, x.n].filter(Boolean).join(' ') : x),
+  ).filter(Boolean);
+  const estado = texto(p.estado) === 'preparado' ? 'preparado' : 'enviado';
+  const recepcion = p.recepcion && typeof p.recepcion === 'object' ? p.recepcion : null;
+  return {
+    id: texto(p.id),
+    provId: texto(p.provId),
+    prov: texto(p.prov) || 'Proveedor sin nombre',
+    centro: texto(p.centro),
+    centroNombre: CENTROS_PROVEEDOR[texto(p.centro)] || texto(p.centro) || 'Sin centro',
+    entrega: texto(p.entrega) || fechaCorta(p.entregaISO),
+    entregaISO: texto(p.entregaISO),
+    estado,
+    estadoTexto: estado === 'preparado' ? 'Preparado, sin enviar' : 'Enviado',
+    recepcionTexto: !recepcion ? ''
+      : texto(recepcion.estado) === 'completo' ? 'Recepción completa' : 'Recepción con incidencias',
+    lineas,
+    extra,
+    nLineas: lineas.length + extra.length,
+    totalEstimado: numero(p.total),
+    totalApuntado: numero(p.importeApuntadoTotal ?? p.importeApuntado),
+    sinPrecio: numero(p.sinPrecio) || 0,
+    creado: texto(p.createdAt),
+    por: texto(p.por),
+    via: texto(p.via),
+  };
+}
+
+export const prepararPedidos = xs => arr(xs).map(prepararPedido).filter(Boolean)
+  .sort((a, b) => b.entregaISO.localeCompare(a.entregaISO) || b.creado.localeCompare(a.creado));
+
+// Para la ficha del proveedor, como en la clásica: preparados aparte y
+// últimos enviados, enlazando por provId (el id del documento proveedor).
+export function pedidosDeProveedor(pedidos, provId) {
+  const suyos = prepararPedidos(pedidos).filter(p => p.provId && p.provId === texto(provId));
+  return {
+    preparados: suyos.filter(p => p.estado === 'preparado'),
+    ultimos: suyos.filter(p => p.estado !== 'preparado'),
+  };
+}

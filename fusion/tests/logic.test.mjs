@@ -170,3 +170,40 @@ test('los campos de proveedor llegan enteros desde Firestore REST', () => {
   assert.equal(f.productos[0].n, 'Merluza');
   assert.equal(f.productos[0].fecha, '01/12/26');
 });
+
+import { prepararPedido, prepararPedidos, pedidosDeProveedor } from '../../public/platario/logic.js';
+
+test('pedido de Serviciario: se prepara sin mezclar estimado y apuntado', () => {
+  const p = prepararPedido({
+    id: 'srv-serviciario-abc', provId: 'prov1', prov: 'antonio megias',
+    centro: 'hotel2', entrega: '26/12/26', entregaISO: '2026-12-26',
+    estado: 'enviado', total: 120.5, importeApuntadoTotal: 118, sinPrecio: 1,
+    claveServiciario: 'x',
+    lineas: [{ n: 'Gambón L2', f: 'caja 2 kg', q: '2 cajas', p: 60.25, imp: 120.5 }],
+    extra: ['Hielo 1 bolsa'],
+    recepcion: { estado: 'incidencias' },
+  });
+  assert.equal(p.centroNombre, 'Hotel Cumbria');
+  assert.equal(p.estadoTexto, 'Enviado');
+  assert.equal(p.recepcionTexto, 'Recepción con incidencias');
+  assert.equal(p.totalEstimado, 120.5);
+  assert.equal(p.totalApuntado, 118);
+  assert.equal(p.nLineas, 2);
+  assert.equal(p.lineas[0].imp, 120.5);
+  assert.deepEqual(p.extra, ['Hielo 1 bolsa']);
+});
+
+test('pedidos: papelera fuera, preparados aparte y enlace por provId', () => {
+  const pedidos = [
+    { id: '1', provId: 'prov1', prov: 'A', centro: 'guadiana', estado: 'preparado', entregaISO: '2026-12-27', lineas: [] },
+    { id: '2', provId: 'prov1', prov: 'A', centro: 'guadiana', estado: 'enviado', entregaISO: '2026-12-20', lineas: [], total: 10 },
+    { id: '3', provId: 'prov1', prov: 'A', centro: 'guadiana', estado: 'enviado', entregaISO: '2026-12-28', borrado: true, lineas: [] },
+    { id: '4', provId: 'otro', prov: 'B', centro: 'hotel2', estado: 'enviado', entregaISO: '2026-12-29', lineas: [] },
+  ];
+  assert.equal(prepararPedidos(pedidos).length, 3);
+  const { preparados, ultimos } = pedidosDeProveedor(pedidos, 'prov1');
+  assert.deepEqual(preparados.map(p => p.id), ['1']);
+  assert.deepEqual(ultimos.map(p => p.id), ['2']);
+  assert.equal(prepararPedido({ id: 'x', borrado: true }), null);
+  assert.equal(prepararPedido(null), null);
+});

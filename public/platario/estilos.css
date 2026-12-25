@@ -26,3 +26,8 @@ button:disabled{opacity:.45;cursor:default}
 .provTabla small{color:#8aa0a7;letter-spacing:0}
 .provAlerta{color:#b45309;font-weight:700;white-space:nowrap}
 @media(max-width:650px){.provFila{grid-template-columns:1fr;gap:2px}}
+
+/* Pedidos en Platario y en la ficha del proveedor */
+.pedidosFicha{display:grid;gap:8px;margin:8px 0 14px}
+.pedidoFila{padding:12px 14px}
+.pedidoFila h2{font-size:16px;margin:4px 0}

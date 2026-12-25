@@ -56,3 +56,29 @@ confirmar que sigue igual.
 Al fusionar (solo con el sí de Jose): restaurar identidad definitiva
 (paquete, nombre, título), quitar el workflow de prueba y su prerelease,
 desplegar Android/Windows/web y actualizar Descargario.
+
+## Pedidos en Platario (misma rama, 25 dic 2026)
+
+Jose probó la ficha («Salen bien») pero los pedidos que hizo no se
+reflejaban. Diagnóstico: Serviciario guarda bien en la colección
+`pedidos` de Biblioteca y la clásica los ve; la vista Platario nunca
+leía `pedidos`, así que no existía dónde verlos.
+
+Arreglo, solo lectura y sin cambiar formato ni reglas:
+
+- `cargarBiblioteca()` lee también la colección `pedidos` con la misma
+  sesión REST (paginada como `documentos`); si esa lectura fallara, los
+  documentos siguen y el aviso sale en claro.
+- Pestaña **Pedidos**: tarjeta por pedido con proveedor, hotel
+  (`hotel2` = Hotel Cumbria, con el filtro de centro existente),
+  entrega, estado (preparado/enviado y recepción si la hay), nº de
+  líneas y totales estimado/apuntado separados. Al tocarlo, detalle
+  con líneas, formato e importe por línea. Papelera (`borrado`) fuera.
+- En la ficha del proveedor, como en la clásica: «Pedido preparado,
+  sin enviar» aparte y «Últimos pedidos» (5, enlazando por `provId`),
+  tocables para abrir el detalle.
+
+Qué comprobar: instalar encima la prueba actualizada, entrar en
+Biblioteca, pestaña Pedidos con filtro Hotel Guadiana y luego Hotel
+Cumbria, y abrir la ficha de un proveedor con pedido para ver sus
+últimos pedidos.

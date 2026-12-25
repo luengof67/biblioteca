@@ -4,7 +4,7 @@ import {
   unirSinDuplicar, sesionDesdeLogin, sesionDesdeRenovacion, tokenVigente,
   rutaPdfMisFichas, esRutaPdf, claveRegistro,
   CAT_IDEA, CAT_DUPLICADO, esDocPlatario, idDocumentoPlatario, camposFirestore,
-  fichaProveedor,
+  fichaProveedor, prepararPedidos, pedidosDeProveedor,
 } from './logic.js';
 
 const $ = s => document.querySelector(s);
@@ -24,6 +24,7 @@ let vista = 'platos';
 let platario = [];
 let espacios = { ideas: [], documents: [], dishes: [], links: [] };
 let biblioteca = [];
+let pedidos = [];
 let importado = leer('fusion.importado', { platos: [], ideas: [], documentos: [], enlaces: [] });
 let decisionesLocal = leer('fusion.decisiones', {});
 let decisionesSync = {};
@@ -61,7 +62,7 @@ function fuentes() {
     ...conFuente(espacios.ideas, 'Ideario').filter(x => !clavesGuardadas.has(claveRegistro(x))),
     ...conFuente(importado.ideas, 'Ideas importadas').filter(x => !clavesGuardadas.has(claveRegistro(x))),
   ];
-  return { platos, recetas, ideas, documentos };
+  return { platos, recetas, ideas, documentos, pedidos };
 }
 
 function coincide(x) {
@@ -91,6 +92,52 @@ function tarjeta(x) {
   </button>`;
 }
 
+const eur = n => n === null || n === undefined ? '' :
+  Number(n).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+
+function totalesPedido(p) {
+  const partes = [];
+  if (p.totalEstimado !== null) partes.push(`Estimado ${eur(p.totalEstimado)}`);
+  if (p.totalApuntado !== null) partes.push(`Apuntado ${eur(p.totalApuntado)}`);
+  if (p.sinPrecio) partes.push(`+${p.sinPrecio} sin precio`);
+  return partes.join(' · ');
+}
+
+function tarjetaPedido(p) {
+  const tags = [p.estadoTexto, p.recepcionTexto, p.centroNombre,
+    `${p.nLineas} línea${p.nLineas === 1 ? '' : 's'}`].filter(Boolean);
+  return `<button class="tarjeta" data-pedido="${esc(p.id)}">
+    <span class="fuente">Pedidos · ${esc(p.centroNombre)}</span>
+    <h2>${esc(p.prov)}</h2>
+    <div class="meta">${esc([p.entrega ? 'Entrega ' + p.entrega : 'Sin fecha de entrega', totalesPedido(p)].filter(Boolean).join(' · '))}</div>
+    <div class="etiquetas">${tags.map(t => `<span>${esc(t)}</span>`).join('')}</div>
+  </button>`;
+}
+
+function abrirPedido(p) {
+  const lineas = p.lineas.length || p.extra.length
+    ? `<div class="provTabla"><table><thead><tr><th>Cantidad</th><th>Producto</th><th>Formato</th><th>Importe</th></tr></thead>
+       <tbody>${p.lineas.map(l => `<tr><td>${esc(l.q || '—')}</td><td>${esc(l.n || 'Sin nombre')}</td>
+         <td>${esc(l.f || '—')}</td><td>${l.imp !== null ? esc(eur(l.imp)) : 'sin precio'}</td></tr>`).join('')}
+       ${p.extra.map(x => `<tr><td colspan="3">${esc(x)}</td><td>sin precio</td></tr>`).join('')}
+       </tbody></table></div>`
+    : '<p class="meta">Sin líneas en el pedido.</p>';
+  detalleActual = null;
+  $('#detalleContenido').innerHTML = `<span class="fuente">Pedidos · ${esc(p.centroNombre)}</span>
+    <h2>${esc(p.prov)}</h2>
+    <section class="provFicha">
+      <div class="provFila"><span>Estado</span><b>${esc(p.estadoTexto)}${p.recepcionTexto ? ' · ' + esc(p.recepcionTexto) : ''}</b></div>
+      <div class="provFila"><span>Entrega</span><b>${esc(p.entrega || 'Sin fecha')}</b></div>
+      <div class="provFila"><span>Centro</span><b>${esc(p.centroNombre)}</b></div>
+      ${p.totalEstimado !== null ? `<div class="provFila"><span>Total estimado</span><b>${esc(eur(p.totalEstimado))}${p.sinPrecio ? ` (+${p.sinPrecio} sin precio)` : ''}</b></div>` : ''}
+      ${p.totalApuntado !== null ? `<div class="provFila"><span>Total apuntado</span><b>${esc(eur(p.totalApuntado))}</b></div>` : ''}
+      ${p.por ? `<div class="provFila"><span>Por</span><b>${esc(p.por)}</b></div>` : ''}
+    </section>
+    <h3>Líneas (${p.nLineas})</h3>${lineas}
+    <p><small>Solo lectura: el pedido se crea y se recepciona en Serviciario o en la Biblioteca clásica.</small></p>`;
+  $('#detalle').showModal();
+}
+
 function pintar() {
   const f = fuentes();
   const tabs = [
@@ -98,6 +145,7 @@ function pintar() {
     ['recetas', 'Recetas / Fichas', f.recetas.length],
     ['ideas', 'Ideas', f.ideas.length],
     ['documentos', 'Documentos', f.documentos.length],
+    ['pedidos', 'Pedidos', f.pedidos.length],
     ['duplicados', 'Duplicados por revisar', duplicados([...f.platos, ...f.recetas, ...f.ideas]).length],
   ];
   $('#tabs').innerHTML = tabs.map(([id, n, c]) =>
@@ -115,6 +163,16 @@ function pintar() {
       <small>Se guarda con tu sesión de Biblioteca y se ve en tus otros aparatos; no fusiona ni borra ninguna ficha.</small>
     </article>`).join('')
       : '<div class="vacio"><b>Sin duplicados por revisar</b><p>Entra en Biblioteca para cruzar también sus recetas y documentos.</p></div>';
+    return;
+  }
+
+  if (vista === 'pedidos') {
+    const ps = f.pedidos.filter(coincide);
+    $('#lista').innerHTML = ps.length
+      ? ps.slice(0, 500).map(tarjetaPedido).join('')
+      : `<div class="vacio"><b>Sin pedidos que enseñar</b><p>${sesion?.refreshToken
+        ? 'No hay pedidos con este centro o búsqueda. Los de Serviciario y la Biblioteca clásica salen aquí.'
+        : 'Entra en Biblioteca para ver los pedidos de cada hotel.'}</p></div>`;
     return;
   }
 
@@ -174,20 +232,39 @@ async function cargarBiblioteca(reintento = true) {
   const token = await tokenBiblioteca();
   if (!token) return;
   estado('Leyendo Biblioteca en solo lectura…');
-  const docs = [];
-  let page = '';
-  do {
-    const u = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/documentos?pageSize=300${page ? '&pageToken=' + encodeURIComponent(page) : ''}`;
-    const r = await fetchConLimite(u, { headers: { Authorization: 'Bearer ' + token } });
-    if (r.status === 401 && reintento && sesion?.refreshToken) {
-      sesion = { ...sesion, idToken: '', expiraEn: 0 };
-      return cargarBiblioteca(false);
-    }
-    if (!r.ok) throw new Error('Biblioteca respondió ' + r.status);
-    const j = await r.json();
-    docs.push(...(j.documents || []).map(docFirestore));
-    page = j.nextPageToken || '';
-  } while (page);
+  const leerColeccion = async nombre => {
+    const salida = [];
+    let page = '';
+    do {
+      const u = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/${nombre}?pageSize=300${page ? '&pageToken=' + encodeURIComponent(page) : ''}`;
+      const r = await fetchConLimite(u, { headers: { Authorization: 'Bearer ' + token } });
+      if (r.status === 401 && reintento && sesion?.refreshToken) {
+        sesion = { ...sesion, idToken: '', expiraEn: 0 };
+        throw new Error('renovar');
+      }
+      if (!r.ok) throw new Error('Biblioteca respondió ' + r.status);
+      const j = await r.json();
+      salida.push(...(j.documents || []).map(docFirestore));
+      page = j.nextPageToken || '';
+    } while (page);
+    return salida;
+  };
+  let docs;
+  try {
+    docs = await leerColeccion('documentos');
+  } catch (err) {
+    if (err.message === 'renovar') return cargarBiblioteca(false);
+    throw err;
+  }
+  // Pedidos en solo lectura, misma sesión: si fallara, documentos sigue.
+  let avisoPedidos = '';
+  try {
+    pedidos = prepararPedidos(await leerColeccion('pedidos'));
+  } catch (err) {
+    if (err.message === 'renovar') return cargarBiblioteca(false);
+    pedidos = [];
+    avisoPedidos = ' No se pudieron leer los pedidos: ' + err.message;
+  }
   const vivos = docs.filter(d => !d.borrado);
   ideasGuardadas = vivos.filter(d => d.cat === CAT_IDEA).map(d => ({
     ...d, titulo: d.title, estado: 'guardada', favorito: Boolean(d.favorito),
@@ -197,7 +274,7 @@ async function cargarBiblioteca(reintento = true) {
   );
   biblioteca = vivos.filter(d => !esDocPlatario(d));
   $('#sesion').textContent = 'Salir de Biblioteca';
-  estado(`${biblioteca.length} documentos de Biblioteca leídos · ${ideasGuardadas.length} ideas guardadas · ${Object.keys(decisionesSync).length} decisiones de duplicados sincronizadas.`);
+  estado(`${biblioteca.length} documentos de Biblioteca leídos · ${pedidos.length} pedidos · ${ideasGuardadas.length} ideas guardadas · ${Object.keys(decisionesSync).length} decisiones de duplicados sincronizadas.${avisoPedidos}`);
   // Decisiones tomadas antes en este aparato y aún no sincronizadas: subirlas.
   for (const [clave, valor] of Object.entries(decisionesLocal)) {
     if (!(clave in decisionesSync)) guardarDecision(clave, valor).catch(() => {});
@@ -393,7 +470,29 @@ function detalleProveedor(x) {
     ${fila('Centro', esc(prov.centro))}
   </section>
   <h3>Productos que se le compran${prov.productos.length ? ` (${prov.productos.length})` : ''}</h3>
-  ${productos}${archivos}`;
+  ${productos}${archivos}${pedidosProveedorHtml(x)}`;
+}
+
+// Pedidos del proveedor en su ficha, como en la clásica: preparados sin
+// enviar aparte y últimos enviados. Solo lectura; tocar uno lo abre.
+function pedidosProveedorHtml(x) {
+  if (!sesion?.refreshToken) {
+    return '<h3>Pedidos</h3><p class="meta">Entra en Biblioteca para ver los pedidos de este proveedor.</p>';
+  }
+  const { preparados, ultimos } = pedidosDeProveedor(pedidos, x.id);
+  const filaPedido = p => `<button class="tarjeta pedidoFila" data-pedido="${esc(p.id)}">
+      <span class="fuente">${esc(p.estadoTexto)}${p.recepcionTexto ? ' · ' + esc(p.recepcionTexto) : ''}</span>
+      <h2>${esc(p.entrega ? 'Entrega ' + p.entrega : 'Sin fecha de entrega')}</h2>
+      <div class="meta">${esc([p.centroNombre, `${p.nLineas} línea${p.nLineas === 1 ? '' : 's'}`, totalesPedido(p)].filter(Boolean).join(' · '))}</div>
+    </button>`;
+  if (!preparados.length && !ultimos.length) {
+    return '<h3>Pedidos</h3><p class="meta">Sin pedidos de este proveedor todavía.</p>';
+  }
+  return `${preparados.length ? `<h3>Pedido preparado, sin enviar (${preparados.length})</h3>
+      <div class="pedidosFicha">${preparados.map(filaPedido).join('')}</div>` : ''}
+    ${ultimos.length ? `<h3>Últimos pedidos (${ultimos.length})</h3>
+      <div class="pedidosFicha">${ultimos.slice(0, 5).map(filaPedido).join('')}</div>
+      ${ultimos.length > 5 ? '<p><small>Los demás están en la pestaña Pedidos, buscando el proveedor.</small></p>' : ''}` : ''}`;
 }
 
 async function abrir(x) {
@@ -479,6 +578,12 @@ document.addEventListener('click', e => {
     abrirPdf(bp.dataset.pdf, tit);
     return;
   }
+  const cp = e.target.closest('[data-pedido]');
+  if (cp) {
+    const p = pedidos.find(y => y.id === cp.dataset.pedido);
+    if (p) abrirPedido(p);
+    return;
+  }
   const c = e.target.closest('[data-id]');
   if (c) {
     const f = fuentes();
@@ -517,6 +622,7 @@ $('#sesion').onclick = () => {
   if (sesion?.refreshToken) {
     guardarSesion(null);
     biblioteca = [];
+    pedidos = [];
     ideasGuardadas = [];
     decisionesSync = {};
     estado('Sesión cerrada en este aparato.');
