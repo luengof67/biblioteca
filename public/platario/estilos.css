@@ -10,3 +10,49 @@
 #visorCuerpo{overflow:auto;height:calc(92vh - 150px);background:#e8eeee;border-radius:10px;text-align:center;padding:6px}
 #visorCanvas{background:white;box-shadow:0 2px 10px #0002;max-width:none}
 button:disabled{opacity:.45;cursor:default}
+
+/* Ficha de proveedor en el detalle */
+.provFicha{display:grid;gap:0;border:1px solid #d7e2e4;border-radius:12px;overflow:hidden;margin:12px 0}
+.provFila{display:grid;grid-template-columns:190px 1fr;gap:10px;padding:9px 12px;background:white}
+.provFila:nth-child(even){background:#f0f5f4}
+.provFila span{color:#526b73;font-size:13px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;padding-top:2px}
+.provFila b{font-weight:600;overflow-wrap:anywhere}
+.provFila i{color:#8aa0a7;font-weight:400}
+.provFila a{color:#0f766e}
+.provTabla{overflow-x:auto}
+.provTabla table{border-collapse:collapse;width:100%;background:white}
+.provTabla th,.provTabla td{border-bottom:1px solid #e2eaec;padding:8px;text-align:left;vertical-align:top}
+.provTabla th{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#526b73}
+.provTabla small{color:#8aa0a7;letter-spacing:0}
+.provAlerta{color:#b45309;font-weight:700;white-space:nowrap}
+@media(max-width:650px){.provFila{grid-template-columns:1fr;gap:2px}}
+
+/* Pedidos en Platario y en la ficha del proveedor */
+.pedidosFicha{display:grid;gap:8px;margin:8px 0 14px}
+.pedidoFila{padding:12px 14px}
+.pedidoFila h2{font-size:16px;margin:4px 0}
+
+/* Tandas 1 y 2: formularios de proveedor, pedido, recepción y hoja */
+.herramientas{grid-template-columns:1fr 190px auto auto auto auto}
+@media(max-width:900px){.herramientas{grid-template-columns:1fr 1fr}}
+@media(max-width:650px){.herramientas{grid-template-columns:1fr}}
+dialog{width:min(760px,94vw)}
+textarea{width:100%;padding:11px;border:1px solid #b8c8cc;border-radius:10px;font:inherit;background:white}
+.filaWrap{flex-wrap:wrap;justify-content:flex-start}
+.dias{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
+.dias button{width:44px;padding:9px 0}
+.dias button.on{background:#0f766e;color:white;border-color:#0f766e}
+.filaForm{display:grid;grid-template-columns:1fr 130px 120px auto;gap:6px;margin:6px 0}
+.filaForm input{padding:9px}
+@media(max-width:650px){.filaForm{grid-template-columns:1fr 1fr}}
+.pedFila{display:grid;grid-template-columns:1fr 130px;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #e2eaec}
+.pedFila input{padding:9px}
+.recFila{display:grid;grid-template-columns:1fr 120px 130px 120px;gap:6px;align-items:center;padding:7px 0;border-bottom:1px solid #e2eaec}
+.recFila input,.recFila select{padding:9px}
+@media(max-width:650px){.recFila{grid-template-columns:1fr 1fr}}
+.archFila{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #e2eaec}
+.archFila.quitado{opacity:.5;text-decoration:line-through}
+.grupoHoja{border:1px solid #d7e2e4;border-radius:12px;padding:12px;margin:12px 0;background:white}
+.diaPedidos{grid-column:1/-1;margin:14px 0 2px}
+.diaPedidos h2{font-size:19px;margin:0}
+.accionesDetalle{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}

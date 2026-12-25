@@ -1,9 +1,11 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Biblioteca Platario</title><link rel="icon" href="icon-192.png"><link rel="stylesheet" href="estilos.css"></head>
-<body><header><div><small>PLATOS · RECETAS · IDEAS · DOCUMENTOS</small><h1>Biblioteca Platario</h1></div><button id="sesion">Entrar en Biblioteca</button></header>
+<body><header><div><small>PLATOS · RECETAS · IDEAS · DOCUMENTOS · PEDIDOS</small><h1>Biblioteca Platario</h1></div><button id="sesion">Entrar en Biblioteca</button></header>
 <nav id="tabs"></nav><main>
-<section class="herramientas"><input id="buscar" type="search" placeholder="Buscar plato, receta, idea o documento…">
+<section class="herramientas"><input id="buscar" type="search" placeholder="Buscar plato, receta, idea, documento o pedido…">
 <select id="centro"><option value="todos">Ambos centros</option><option value="guadiana">Hotel Guadiana</option><option value="hotel2">Hotel Cumbria</option></select>
 <button id="anadirIdea" class="primario">Añadir idea</button>
+<button id="nuevoProveedor">Nuevo proveedor</button>
+<button id="pedidoFoto">Pedido desde foto</button>
 <label class="boton">Importar copia JSON<input id="importar" type="file" accept=".json,application/json" hidden></label></section>
 <p id="estado" role="status"></p><section id="lista" class="lista"></section></main>
 <dialog id="detalle"><button id="cerrar" aria-label="Cerrar">×</button><div id="detalleContenido"></div></dialog>
@@ -20,4 +22,77 @@
 <label>Nota (opcional)<input id="ideaDesc" maxlength="2000"></label>
 <label><input id="ideaFavorita" type="checkbox" style="width:auto"> Marcar favorita</label>
 <div class="fila"><button value="cancelar" formnovalidate>Cancelar</button><button class="primario" value="guardar">Guardar idea</button></div></form></dialog>
+
+<dialog id="proveedorDialogo"><form method="dialog" id="proveedorForm">
+<h2 id="provTitulo">Proveedor</h2>
+<p class="meta">Se guarda en la misma ficha que usa Serviciario para pedidos. Solo se cambian los campos que toques.</p>
+<label>Nombre del proveedor<input id="provNombre" required maxlength="200"></label>
+<label>Centro<select id="provCentro"></select></label>
+<label>Persona de contacto<input id="provContacto" maxlength="200"></label>
+<label>Teléfono<input id="provTelefono" maxlength="60" inputmode="tel"></label>
+<label>Correo para pedidos<input id="provEmail" type="email" maxlength="200"></label>
+<label>Días de reparto</label><div id="provDias" class="dias"></div>
+<label>Hora límite de pedido<input id="provLimite" maxlength="60" placeholder="Ej. 18:00"></label>
+<label>Pedido mínimo<input id="provMinimo" maxlength="60" placeholder="Ej. 50 €"></label>
+<label>Nota<textarea id="provDesc" maxlength="2000" rows="2"></textarea></label>
+<h3>Productos que se le compran</h3>
+<div id="provProductos"></div>
+<button type="button" id="provAnadirProducto">Añadir producto</button>
+<h3>Precios · tarifas</h3><div id="provArchPrecios"></div>
+<label class="boton">Subir tarifa (PDF o foto)<input id="provFilePrecios" type="file" accept=".pdf,image/*" multiple hidden></label>
+<h3>Catálogos</h3><div id="provArchCatalogos"></div>
+<label class="boton">Subir catálogo (PDF o foto)<input id="provFileCatalogos" type="file" accept=".pdf,image/*" multiple hidden></label>
+<p id="provEstado" role="status"></p>
+<div class="fila"><button value="cancelar" formnovalidate>Cancelar</button><button class="primario" value="guardar" id="provGuardar">Guardar proveedor</button></div>
+</form></dialog>
+
+<dialog id="pedidoDialogo"><form method="dialog" id="pedidoForm">
+<h2 id="pedTitulo">Pedido</h2>
+<p class="meta" id="pedInfo"></p>
+<label>Centro<select id="pedCentro"></select></label>
+<label>Entrega<input id="pedEntrega" maxlength="80" placeholder="Ej. sábado 26/12"></label>
+<h3>Productos</h3><div id="pedProductos"></div>
+<label>Otros productos (uno por línea)<textarea id="pedExtra" rows="3" placeholder="Ej. 1 caja de servilletas"></textarea></label>
+<p id="pedTotal" class="meta"></p>
+<label>Mensaje<textarea id="pedTexto" rows="7"></textarea></label>
+<p id="pedEstado" role="status"></p>
+<div class="fila filaWrap">
+<button value="cancelar" formnovalidate>Cerrar</button>
+<button type="button" id="pedPreparado">Dejar preparado</button>
+<button type="button" id="pedCopiar">Copiar</button>
+<button type="button" id="pedMail">Correo</button>
+<button type="button" class="primario" id="pedWa">WhatsApp</button>
+</div>
+</form></dialog>
+
+<dialog id="recepcionDialogo"><form method="dialog" id="recepcionForm">
+<h2 id="recTitulo">Recepción</h2>
+<p class="meta" id="recInfo"></p>
+<div class="fila filaWrap" style="justify-content:flex-start">
+<label class="boton">Foto del albarán<input id="recFoto" type="file" accept="image/*" hidden></label>
+<label class="boton">Paquete TRAZA (JSON)<input id="recPaquete" type="file" accept=".json,application/json" hidden></label>
+</div>
+<p class="meta">Lo leído por IA o del paquete no se guarda hasta que lo revises y pulses «Guardar recepción».</p>
+<div id="recLineas"></div>
+<label>Importe apuntado total (€, opcional)<input id="recImporte" inputmode="decimal" placeholder="Ej. 118,40"></label>
+<label>Notas<textarea id="recNotas" maxlength="1000" rows="2"></textarea></label>
+<p id="recResumen" role="status"></p>
+<p id="recEstado" role="status"></p>
+<div class="fila filaWrap">
+<button value="cancelar" formnovalidate>Cerrar</button>
+<button type="button" id="recCopiarReclamo">Copiar reclamación</button>
+<button type="button" id="recWaReclamo">Reclamar por WhatsApp</button>
+<button type="button" class="primario" id="recGuardar">Guardar recepción</button>
+</div>
+</form></dialog>
+
+<dialog id="hojaDialogo"><form method="dialog" id="hojaForm">
+<h2>Pedido desde foto de la hoja de compra</h2>
+<p class="meta">La foto la lee el lector de Biblioteca (cuenta en tu límite diario de IA). Revisa proveedor, cantidades y centro antes de enviar: no se guarda nada hasta que pulses en cada pedido.</p>
+<label>Foto de la hoja<input id="hojaFoto" type="file" accept="image/*"></label>
+<label>Centro<select id="hojaCentro"></select></label>
+<p id="hojaEstado" role="status"></p>
+<div id="hojaGrupos"></div>
+<div class="fila"><button value="cancelar" formnovalidate>Cerrar</button></div>
+</form></dialog>
 <script type="module" src="app.js"></script></body></html>
