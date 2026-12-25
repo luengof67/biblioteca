@@ -67,7 +67,7 @@ Pestaña **Lista de la compra** en Platario, misma lista que la clásica:
 Identidad de prueba (`com.joseluengo.bibliotecaplatario.prueba`,
 «Biblioteca Platario (prueba)»), instalable al lado de la definitiva,
 firma estable (`DEBUG_KEYSTORE_B64`) y `versionCode` creciente
-(1000 + nº de compilación). Prerelease
+(2000 + nº de compilación; la prueba anterior llegó a 1009). Prerelease
 `biblioteca-platario-lista-compra-prueba` con APK Android e
 instalador/portable Windows. Producción y web intactas.
 
