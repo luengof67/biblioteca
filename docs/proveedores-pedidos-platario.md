@@ -1,4 +1,4 @@
-# Ficha de proveedor en Biblioteca Platario (prueba)
+# Proveedores y pedidos en Biblioteca Platario
 
 Rama `prueba/ficha-proveedor`, aprobada por Jose el 25 dic 2026 tras ver que
 al abrir un proveedor en Documentos (foto de «antonio megias», filtro Hotel
@@ -183,3 +183,17 @@ Pendiente para retirar la clásica (tandas siguientes): lista de la
 compra compartida, documentos/recetas editables con lector IA,
 eventos/preparaciones/panel/gasto y cierre (papelera con restaurar,
 copia de seguridad, tiempo real/sin conexión).
+
+
+## Definitiva (25 dic 2026)
+
+Jose probó en real que los pedidos están en Serviciario y en Platario y
+aprobó fusionar y desplegar. Identidad definitiva restaurada
+(`com.joseluengo.bibliotecaplatario`, «Biblioteca Platario»), workflow de
+prueba retirado y firma estable explícita llevada al workflow definitivo
+con versionCode creciente. La definitiva anterior firmaba con clave
+distinta en cada compilación, así que en el móvil puede tocar desinstalar
+una vez la definitiva antigua antes de instalar esta; desde ahora las
+siguientes se instalan encima. La Biblioteca clásica sigue viva: quedan
+las tandas 3 a 6 (compra, documentos/recetas, eventos/preparaciones y
+cierre) antes de retirarla.
