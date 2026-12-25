@@ -207,3 +207,108 @@ test('pedidos: papelera fuera, preparados aparte y enlace por provId', () => {
   assert.equal(prepararPedido({ id: 'x', borrado: true }), null);
   assert.equal(prepararPedido(null), null);
 });
+
+import {
+  waNumero, importeLinea, productosFormulario, camposCambiados, entregaISO,
+  proximaEntrega, marcarCentroWa, datosPedido, textoPedido,
+  estadoLineaRecepcion, lineasRecepcionDePedido, resumenRecepcion,
+  mensajeReclamacion, validarPaqueteRecepcion, cotejarPaqueteRecepcion,
+  permisoDesdeDoc, puedeEditarPermiso, centroPermitidoPermiso, centrosRestringidos,
+} from '../../public/platario/logic.js';
+
+test('proveedor editable: precio a mano guarda anterior, fecha y alerta; cp se conserva', () => {
+  const ps = productosFormulario([
+    { n: 'Gambón', f: 'caja', p: '30,00 €', p0: '24,50 €', fecha: '2026-12-01', cp: 'cp1' },
+    { n: 'Hielo', f: 'bolsa', p: '2 €', p0: '2 €', fecha: '2026-12-01' },
+    { n: '  ', f: '', p: '' },
+  ], '2026-12-25');
+  assert.equal(ps.length, 2);
+  assert.equal(ps[0].pa, '24,50 €');
+  assert.equal(ps[0].fecha, '2026-12-25');
+  assert.equal(ps[0].cp, 'cp1');
+  assert.equal(ps[0].alerta.pct, 22);
+  assert.equal(ps[1].fecha, '2026-12-01');
+  assert.equal(ps[1].alerta, undefined);
+});
+
+test('guardar solo campos cambiados no pisa el resto de la ficha', () => {
+  assert.deepEqual(
+    camposCambiados({ title: 'A', phone: '1', cpProveedor: 'x' }, { title: 'A', phone: '2' }),
+    { phone: '2' },
+  );
+});
+
+test('pedido completo: líneas, total estimado, texto y hotel destacado', () => {
+  const d = datosPedido(
+    [{ n: 'Plátanos', f: 'kg', p: '2,50 €/kg' }, { n: 'Hielo', f: 'bolsa', p: '' }],
+    ['5 kg', '2'],
+    'Servilletas\n',
+  );
+  assert.equal(d.lineas[0].imp, 12.5);
+  assert.equal(d.total, 12.5);
+  assert.equal(d.sinPrecio, 2);
+  assert.equal(importeLinea('2 cajas', '54,50 € · 10,90 €/kg'), 109);
+  const txt = textoPedido({
+    contacto: 'Antonio Megías', centroNombre: 'Hotel Cumbria', entrega: 'sábado 26/12',
+    lineas: d.lineas, extra: d.extra,
+  });
+  assert.match(txt, /Hola Antonio, pedido para Hotel Cumbria/);
+  const wa = marcarCentroWa(txt, 'Hotel Cumbria');
+  assert.ok(wa.startsWith('🏨 *HOTEL CUMBRIA*\nHola Antonio, pedido (entrega'));
+  assert.equal(waNumero('600 123 456'), '34600123456');
+  assert.equal(entregaISO('sábado 26/12', new Date(2026, 11, 25)), '2026-12-26');
+  assert.equal(proximaEntrega(['S'], new Date(2026, 11, 25)), 'sábado 26/12');
+});
+
+test('recepción: estados, dañado, resumen y reclamación', () => {
+  assert.equal(estadoLineaRecepcion('5 kg', '5 kg'), 'ok');
+  assert.equal(estadoLineaRecepcion('5 kg', '4 kg'), 'falta');
+  assert.equal(estadoLineaRecepcion('5 kg', '0'), 'no-llego');
+  const lineas = lineasRecepcionDePedido({
+    lineas: [{ n: 'Plátanos', f: 'kg', q: '5 kg', p: '2,50 €/kg' }],
+    extra: ['2 kg de cebolla'],
+  });
+  assert.deepEqual(lineas[1], { producto: 'cebolla', pedida: '2 kg', precio: '' });
+  const r = resumenRecepcion([
+    { estado: 'ok' }, { estado: 'danado' }, { estado: 'falta', precioDifiere: true },
+  ]);
+  assert.equal(r.estado, 'incidencias');
+  assert.equal(r.danados, 1);
+  const msg = mensajeReclamacion({
+    contacto: 'Antonio', centro: 'Hotel Guadiana', fecha: '26/12',
+    lineas: [{ producto: 'Plátanos', pedida: '5 kg', recibida: '5 kg', estado: 'danado' }],
+  });
+  assert.match(msg, /Ha llegado dañado: Plátanos/);
+});
+
+test('paquete TRAZA: coteja sin mezclar centro ni proveedor', () => {
+  const paquete = validarPaqueteRecepcion({
+    version: 1, tipo: 'recepcion-albaran', id: 'paq1', centroId: 'cumbria',
+    proveedor: { nombre: 'antonio megias' }, fecha: '2026-12-26', numeroAlbaran: 'A1',
+    lineas: [{ producto: 'Plátanos', cantidad: 5, unidad: 'kg', precioUnitario: 2.5, importe: 12.5, lote: 'L1' }],
+    totalBase: 12.5, iva: 1.25, total: 13.75,
+  });
+  const pedido = {
+    prov: 'antonio megias', centro: 'hotel2', entregaISO: '2026-12-26',
+    lineas: [{ n: 'Plátanos', f: 'kg', q: '5 kg', p: '2,50 €/kg' }], extra: [],
+  };
+  const r = cotejarPaqueteRecepcion(pedido, paquete);
+  assert.equal(r.casadas, 1);
+  assert.equal(r.resumen.estado, 'completo');
+  assert.equal(r.lineas[0].lote, 'L1');
+  assert.throws(
+    () => cotejarPaqueteRecepcion({ ...pedido, centro: 'guadiana' }, paquete),
+    /otro centro/,
+  );
+});
+
+test('permisos: lectura no edita y cocina ve solo su hotel', () => {
+  const lectura = permisoDesdeDoc({ rol: 'lectura', centros: ['hotel2'] });
+  assert.equal(puedeEditarPermiso(lectura), false);
+  assert.equal(centroPermitidoPermiso(lectura, 'hotel2'), true);
+  assert.equal(centroPermitidoPermiso(lectura, 'guadiana'), false);
+  assert.equal(centroPermitidoPermiso(lectura, 'ambos'), false);
+  assert.deepEqual(centrosRestringidos(lectura), ['hotel2']);
+  assert.equal(centroPermitidoPermiso(permisoDesdeDoc({ rol: 'admin', centros: ['hotel2'] }), 'guadiana'), true);
+  assert.equal(puedeEditarPermiso(permisoDesdeDoc({})), true);
+});

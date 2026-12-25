@@ -1,6 +1,7 @@
-name: Biblioteca Platario ficha proveedor y pedidos (prueba)
+name: Biblioteca Platario proveedores y pedidos completos (prueba)
 
-# Prueba: ficha de proveedor completa y pestaña Pedidos en Platario.
+# Prueba: ficha de proveedor, pestaña Pedidos y tandas 1-2 (proveedores
+# editables y pedidos completos) en Platario.
 # Solo rama de prueba y prerelease: no toca la web ni la definitiva.
 on:
   push:
@@ -87,5 +88,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view biblioteca-platario-ficha-proveedor-prueba --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create biblioteca-platario-ficha-proveedor-prueba --repo "$GITHUB_REPOSITORY" --target prueba/ficha-proveedor --title "Biblioteca Platario ficha proveedor (prueba)" --prerelease --notes "Prueba: ficha de proveedor completa en Documentos y pestaña Pedidos (los de Serviciario y la Biblioteca clásica, por hotel). Se instala al lado de la definitiva."
+          gh release view biblioteca-platario-ficha-proveedor-prueba --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create biblioteca-platario-ficha-proveedor-prueba --repo "$GITHUB_REPOSITORY" --target prueba/ficha-proveedor --title "Biblioteca Platario ficha proveedor (prueba)" --prerelease --notes "Prueba tandas 1-2: proveedores editables y pedidos completos en Biblioteca Platario (crear, WhatsApp, recepción a mano/foto/TRAZA, pedido desde foto), sin tocar producción. Se instala al lado de la definitiva."
           gh release upload biblioteca-platario-ficha-proveedor-prueba descargas/biblioteca-platario-ficha-proveedor-android/Biblioteca-Platario-ficha-proveedor-prueba.apk descargas/biblioteca-platario-ficha-proveedor-windows/Biblioteca-Platario-ficha-proveedor-prueba-instalador.exe descargas/biblioteca-platario-ficha-proveedor-windows/Biblioteca-Platario-ficha-proveedor-prueba-portable.exe --repo "$GITHUB_REPOSITORY" --clobber

@@ -82,3 +82,98 @@ Qué comprobar: instalar encima la prueba actualizada, entrar en
 Biblioteca, pestaña Pedidos con filtro Hotel Guadiana y luego Hotel
 Cumbria, y abrir la ficha de un proveedor con pedido para ver sus
 últimos pedidos.
+
+## Tandas 1 y 2: proveedores editables y pedidos completos (25 dic 2026)
+
+Jose eligió empezar el plan para retirar la Biblioteca clásica por las
+tandas 1 y 2 juntas, en esta misma rama de prueba. La clásica sigue como
+red de seguridad hasta que cada tanda esté probada en real en las dos
+cocinas; retirarla es el último paso.
+
+### Tanda 1 · Proveedores editables
+
+- «Nuevo proveedor» en la barra y «Editar proveedor» en la ficha:
+  nombre, centro (Guadiana/Cumbria/ambos), contacto, teléfono, correo,
+  días de reparto, hora límite, pedido mínimo y nota.
+- Productos editables (producto/formato/precio, añadir/quitar). Precio
+  cambiado a mano: el anterior pasa a `pa`, fecha de hoy y alerta si
+  varía ≥ 10 %, igual que en la clásica; el vínculo `cp` de Preciario
+  se conserva.
+- Tarifas y catálogos: subir PDF/foto a Storage (`archivos/…`, foto
+  grande reducida), quitar con deshacer; el archivo antiguo de la ficha
+  (`filePath`/`link`) se puede quitar y solo entonces se borran esos
+  campos. Los archivos quitados se borran de Storage tras guardar si la
+  cuenta puede (solo admin; si no, quedan fuera de la ficha).
+- Se guarda solo lo que cambia (`updateMask`): `cpProveedor` y demás
+  campos que Platario no edita quedan intactos. Mover a papelera
+  (`borrado` suave) desde la ficha.
+
+### Tanda 2 · Pedidos completos
+
+- «Hacer pedido» desde la ficha y «Editar pedido» desde el detalle:
+  centro, entrega (próximo reparto de la ficha), cantidades por
+  producto, otros productos a mano, mensaje editable y total estimado.
+  Botones: dejar preparado, copiar, correo y WhatsApp con el hotel
+  destacado (`🏨 *HOTEL GUADIANA*` / `🏨 *HOTEL CUMBRIA*`), marcando
+  `estado`/`via` como la clásica. Desde el detalle también se puede
+  enviar/copiar un pedido ya guardado y moverlo a la papelera.
+- Historial por día: la pestaña Pedidos agrupa por fecha de entrega,
+  con nº de pedidos y total estimado del día.
+- Recepción completa: a mano línea a línea (OK/falta/sobra/dañado/no
+  llegó, cantidad recibida, precio de albarán con aviso si difiere,
+  notas e importe apuntado total separado del estimado), foto del
+  albarán con el lector IA existente (`/albaran`, mismo límite diario)
+  y paquete TRAZA v1 cotejado sin IA. Nada leído se guarda hasta
+  revisar y pulsar «Guardar recepción». Reclamación por WhatsApp o
+  copiada, con el hotel destacado.
+- «Pedido desde foto»: foto de la hoja de compra leída por el lector
+  (`/compra`), grupos por proveedor revisables (proveedor, cantidades,
+  entrega, centro) y envío por grupo como en la clásica, guardando
+  `origen: "hoja"`.
+
+### Permisos y formato (sin tocar reglas)
+
+- Platario lee ahora `permitidos/{uid}` como la clásica: rol
+  admin/editor/lectura y centros. Solo lectura no edita (botones
+  ocultos/deshabilitados y aviso en claro); una cuenta de un solo
+  hotel pide solo su centro (`runQuery` con `centro IN […]`, porque las
+  reglas no filtran) y no ve pedidos ni fichas del otro.
+- Mismo Firebase y colecciones (`documentos`, `pedidos`), sin
+  migración y sin cambiar `firestore.rules` ni `storage.rules`.
+- Compatibilidad con Serviciario verificada contra su
+  `lib/pedidos_biblioteca.dart` (main): mismo formato de pedido
+  (`provId, prov, centro: guadiana|hotel2, entrega, entregaISO,
+  lineas[{n,f,q,p,imp,nota?}], extra, total, sinPrecio, via, estado`)
+  y de ficha de proveedor. Al editar un pedido de Serviciario se
+  conservan `claveServiciario`, `importeApuntadoTotal`, `eventoId`,
+  `recepcion` y los campos aditivos por línea (`categoria`,
+  `importeApuntado`, `soloServiciario`, `nota`); al guardar recepción
+  se conservan `incidencia`, `importeApuntado` y `recepcionadoEl` por
+  línea y la referencia al paquete. El estado `danado` se guarda como
+  en Serviciario. Estimado y apuntado nunca se mezclan.
+- Las funciones puras de la clásica se copiaron a
+  `public/platario/logic.js` porque Platario se empaqueta solo
+  (Android/Windows) y no puede importar de `../js`; tests en
+  `fusion/tests/logic.test.mjs`.
+
+### Qué probar en real
+
+1. Instalar encima la prueba actualizada y entrar con la cuenta de
+   Biblioteca.
+2. Editar un proveedor (p. ej. «antonio megias»): cambiar un precio y
+   ver precio anterior/alerta; comprobar en Serviciario que la ficha se
+   ve igual.
+3. Un pedido de cada hotel desde Platario: crear, enviar por WhatsApp
+   (hotel destacado), verlo en la pestaña Pedidos agrupado por día, en
+   la Biblioteca clásica y en Serviciario.
+4. Recepcionar uno a mano y otro con foto de albarán o paquete TRAZA;
+   revisar antes de guardar y comprobar la reclamación si hay
+   incidencias.
+5. Pedido desde foto de una hoja de compra, revisando los grupos.
+6. Si hay cuenta de cocina de un solo hotel o de solo lectura,
+   comprobar que solo ve su hotel y no puede editar.
+
+Pendiente para retirar la clásica (tandas siguientes): lista de la
+compra compartida, documentos/recetas editables con lector IA,
+eventos/preparaciones/panel/gasto y cierre (papelera con restaurar,
+copia de seguridad, tiempo real/sin conexión).
