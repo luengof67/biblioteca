@@ -1,0 +1,132 @@
+name: Biblioteca Platario lista de la compra (prueba)
+
+# Prueba tanda 3: lista de la compra compartida en Platario (misma
+# colección compra que la clásica, pasar a pedidos y foto de hoja).
+# Solo rama de prueba y prerelease: no toca la web ni la definitiva.
+on:
+  push:
+    branches: [prueba/lista-compra]
+    paths:
+      - 'fusion/**'
+      - 'public/platario/**'
+      - '.github/workflows/biblioteca-platario-lista-compra-prueba.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: fusion } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm test
+      - run: node --check ../public/platario/app.js && node --check ../public/platario/logic.js
+      - name: Datos incluidos completos
+        run: |
+          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('../public/platario/platario.json','utf8'));const d=JSON.parse(fs.readFileSync('../public/platario/datos-espacios.json','utf8'));if(p.length!==336)throw new Error('Platario: '+p.length);if(d.ideas.length<1||d.documents.length<1||d.dishes.length<1||d.links.length<1)throw new Error('Datos de espacios incompletos');console.log('Platario',p.length,'Ideario',d.ideas.length,'Mis fichas',d.documents.length,d.dishes.length,d.links.length)"
+
+  android:
+    needs: checks
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: fusion } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: fusion/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - name: Clave de firma estable
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          mkdir -p ~/.android
+          # Sin clave guardada NO se genera una nueva: cada compilación
+          # firmaría distinto y Android rechazaría instalar encima
+          # («Aplicación no instalada»). Mejor fallar aquí en claro.
+          if [ -z "$DEBUG_KEYSTORE_B64" ]; then echo "::error::Falta el secret DEBUG_KEYSTORE_B64 con la clave de firma estable"; exit 1; fi
+          echo "$DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -iE "SHA-?256" || true
+      - run: npx cap add android && npx cap sync android && chmod +x android/gradlew
+      - name: Versión creciente en cada compilación
+        run: |
+          VC=$((1000 + GITHUB_RUN_NUMBER))
+          sed -i -E "s/versionCode [0-9]+/versionCode $VC/" android/app/build.gradle
+          sed -i -E "s/versionName \"[^\"]*\"/versionName \"1.0-prueba.$GITHUB_RUN_NUMBER\"/" android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
+      - name: Firma explícita con la clave estable
+        run: |
+          # Sin esto, Gradle firma con una clave debug generada en el
+          # runner (distinta en cada compilación) e ignora la guardada.
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path('android/app/build.gradle')
+          s = p.read_text()
+          bloque = '''
+              signingConfigs {
+                  debug {
+                      storeFile file(System.getenv("HOME") + "/.android/debug.keystore")
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                      storeType "PKCS12"
+                  }
+              }
+          '''
+          assert 'signingConfigs' not in s, 'build.gradle ya trae signingConfigs'
+          assert 'buildTypes' in s
+          p.write_text(s.replace('buildTypes', bloque + '    buildTypes', 1))
+          print('signingConfig debug explícita añadida')
+          PY
+          grep -A9 signingConfigs android/app/build.gradle
+      - uses: gradle/actions/setup-gradle@v4
+      - run: |
+          sed -i 's/networkTimeout=[0-9]*/networkTimeout=120000/' android/gradle/wrapper/gradle-wrapper.properties
+          cd android
+          for i in 1 2 3; do ./gradlew assembleDebug && exit 0; sleep 20; done; exit 1
+      - name: Verificar firma del APK
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | grep -iE "SHA-256|Signer"
+          "$APKSIGNER" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | grep -qi "1067fa066a1e89cd6c260735b0541b507d284bae5fa6d4edadfeda0f1fcd0259" || { echo "::error::El APK no está firmado con la clave estable"; exit 1; }
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk Biblioteca-Platario-lista-compra-prueba.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: biblioteca-platario-lista-compra-android, path: fusion/Biblioteca-Platario-lista-compra-prueba.apk, retention-days: 7 }
+
+  windows:
+    needs: checks
+    runs-on: windows-latest
+    defaults: { run: { working-directory: fusion/windows } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: fusion/windows/package-lock.json }
+      - name: Copiar la web dentro del instalador
+        shell: bash
+        run: rm -rf www && cp -r ../../public/platario www && rm -f www/package.json
+      - run: npm ci
+      - run: npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: biblioteca-platario-lista-compra-windows
+          path: |
+            fusion/windows/dist/Biblioteca-Platario-lista-compra-prueba-instalador.exe
+            fusion/windows/dist/Biblioteca-Platario-lista-compra-prueba-portable.exe
+          retention-days: 7
+
+  publicar:
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: descargas }
+      - name: Release fija de descargas
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view biblioteca-platario-lista-compra-prueba --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create biblioteca-platario-lista-compra-prueba --repo "$GITHUB_REPOSITORY" --target prueba/lista-compra --title "Biblioteca Platario lista de la compra (prueba)" --prerelease --notes "Prueba tanda 3: lista de la compra compartida en Biblioteca Platario (apuntar por hotel, pasar a pedidos, enviar por WhatsApp y foto de hoja escrita), misma lista que la Biblioteca clásica, sin tocar producción. Se instala al lado de la definitiva."
+          gh release upload biblioteca-platario-lista-compra-prueba descargas/biblioteca-platario-lista-compra-android/Biblioteca-Platario-lista-compra-prueba.apk descargas/biblioteca-platario-lista-compra-windows/Biblioteca-Platario-lista-compra-prueba-instalador.exe descargas/biblioteca-platario-lista-compra-windows/Biblioteca-Platario-lista-compra-prueba-portable.exe --repo "$GITHUB_REPOSITORY" --clobber

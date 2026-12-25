@@ -56,3 +56,26 @@ textarea{width:100%;padding:11px;border:1px solid #b8c8cc;border-radius:10px;fon
 .diaPedidos{grid-column:1/-1;margin:14px 0 2px}
 .diaPedidos h2{font-size:19px;margin:0}
 .accionesDetalle{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+
+/* Tanda 3: lista de la compra compartida */
+.compraPanel{grid-column:1/-1;background:white;border-radius:14px;padding:16px;box-shadow:0 2px 8px #0001}
+.compraCab{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.compraCab h2{margin:0;font-size:20px}
+.compraAdd{display:grid;grid-template-columns:1fr 190px auto;gap:8px;margin:12px 0}
+@media(max-width:650px){.compraAdd{grid-template-columns:1fr}}
+.compraAcciones{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.compraGrupo{margin:14px 0 4px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#0f766e}
+.compraFila{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #e2eaec}
+.compraFila .ck{width:34px;height:34px;padding:0;border-radius:50%;font-weight:800;color:#0f766e}
+.compraFila.hecho .tx{text-decoration:line-through;color:#526b73}
+.compraFila .tx small{display:block;color:#526b73}
+.compraFila .mini{padding:6px 10px}
+.compraEditar{display:grid;grid-template-columns:1fr 170px auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #e2eaec}
+@media(max-width:650px){.compraEditar{grid-template-columns:1fr 1fr}.compraFila{grid-template-columns:auto 1fr auto}}
+.fotoFila{display:grid;grid-template-columns:auto 1fr 190px;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #e2eaec}
+.fotoFila.duda{background:#fff7e0}
+.fotoFila.off{opacity:.5}
+.fotoFila .tags{display:flex;gap:5px;flex-wrap:wrap}
+.fotoFila .tags span{background:#e6f3f1;border-radius:99px;padding:3px 8px;font-size:13px}
+@media(max-width:650px){.fotoFila{grid-template-columns:auto 1fr}}
+#fotoCompraModo button.on{background:#0f766e;color:white;border-color:#0f766e}

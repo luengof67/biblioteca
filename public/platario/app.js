@@ -11,6 +11,10 @@ import {
   resumenRecepcion, mensajeReclamacion, validarPaqueteRecepcion,
   cotejarPaqueteRecepcion, permisoDesdeDoc, puedeEditarPermiso,
   centroPermitidoPermiso, centrosRestringidos,
+  CENTROS_COMPRA, textoListaCompraWa, prepararCompra, compraVisibleCentro,
+  separarCantidadCompra, buscarProveedorNombre, lineasCompraParaPedidos,
+  agruparLineasCompraPedidos, lineasFotoCompra,
+  okPorDefectoFotoCompra,
 } from './logic.js';
 
 const $ = s => document.querySelector(s);
@@ -32,6 +36,11 @@ let espacios = { ideas: [], documents: [], dishes: [], links: [] };
 let biblioteca = [];
 let pedidos = [];
 let pedidosRaw = [];
+let compra = [];
+let compraCargada = false;
+let compraBorrador = { t: '', c: '' };
+let editandoCompraId = null;
+let compraEditBorrador = { t: '', c: '' };
 let permiso = null;
 let importado = leer('fusion.importado', { platos: [], ideas: [], documentos: [], enlaces: [] });
 let decisionesLocal = leer('fusion.decisiones', {});
@@ -70,7 +79,7 @@ function fuentes() {
     ...conFuente(espacios.ideas, 'Ideario').filter(x => !clavesGuardadas.has(claveRegistro(x))),
     ...conFuente(importado.ideas, 'Ideas importadas').filter(x => !clavesGuardadas.has(claveRegistro(x))),
   ];
-  return { platos, recetas, ideas, documentos, pedidos };
+  return { platos, recetas, ideas, documentos, pedidos, compra };
 }
 
 function coincide(x) {
@@ -154,6 +163,7 @@ function pintar() {
     ['ideas', 'Ideas', f.ideas.length],
     ['documentos', 'Documentos', f.documentos.length],
     ['pedidos', 'Pedidos', f.pedidos.length],
+    ['compra', 'Lista de la compra', compra.filter(it => !it.hecho && compraVisibleCentro(it, $('#centro').value)).length],
     ['duplicados', 'Duplicados por revisar', duplicados([...f.platos, ...f.recetas, ...f.ideas]).length],
   ];
   $('#tabs').innerHTML = tabs.map(([id, n, c]) =>
@@ -171,6 +181,11 @@ function pintar() {
       <small>Se guarda con tu sesión de Biblioteca y se ve en tus otros aparatos; no fusiona ni borra ninguna ficha.</small>
     </article>`).join('')
       : '<div class="vacio"><b>Sin duplicados por revisar</b><p>Entra en Biblioteca para cruzar también sus recetas y documentos.</p></div>';
+    return;
+  }
+
+  if (vista === 'compra') {
+    pintarListaCompra();
     return;
   }
 
@@ -279,6 +294,58 @@ async function cargarPermiso(token) {
   return permiso;
 }
 
+
+// Lee una colección por REST respetando la restricción por centro (las
+// reglas no filtran: pedir todo con cuenta de un solo hotel daría error).
+async function leerColeccionFirestore(nombre, campoCentro, token, restringidos, reintento = true) {
+  if (restringidos.length) {
+    const valores = [...restringidos, 'ambos', ...(nombre === 'documentos' ? [''] : [])];
+    const r = await fetchConLimite(
+      `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents:runQuery`,
+      {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          structuredQuery: {
+            from: [{ collectionId: nombre }],
+            limit: 10000,
+            where: {
+              fieldFilter: {
+                field: { fieldPath: campoCentro },
+                op: 'IN',
+                value: { arrayValue: { values: valores.map(v => ({ stringValue: v })) } },
+              },
+            },
+          },
+        }),
+      },
+      30000,
+    );
+    if (r.status === 401 && reintento && sesion?.refreshToken) {
+      sesion = { ...sesion, idToken: '', expiraEn: 0 };
+      throw new Error('renovar');
+    }
+    if (!r.ok) throw new Error('Biblioteca respondió ' + r.status);
+    const j = await r.json();
+    return (Array.isArray(j) ? j : []).filter(x => x.document).map(x => docFirestore(x.document));
+  }
+  const salida = [];
+  let page = '';
+  do {
+    const u = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/${nombre}?pageSize=300${page ? '&pageToken=' + encodeURIComponent(page) : ''}`;
+    const r = await fetchConLimite(u, { headers: { Authorization: 'Bearer ' + token } });
+    if (r.status === 401 && reintento && sesion?.refreshToken) {
+      sesion = { ...sesion, idToken: '', expiraEn: 0 };
+      throw new Error('renovar');
+    }
+    if (!r.ok) throw new Error('Biblioteca respondió ' + r.status);
+    const j = await r.json();
+    salida.push(...(j.documents || []).map(docFirestore));
+    page = j.nextPageToken || '';
+  } while (page);
+  return salida;
+}
+
 async function cargarBiblioteca(reintento = true) {
   const token = await tokenBiblioteca();
   if (!token) return;
@@ -290,56 +357,8 @@ async function cargarBiblioteca(reintento = true) {
     throw err;
   }
   const restringidos = centrosRestringidos(permiso);
-  const leerColeccion = async (nombre, campoCentro) => {
-    if (restringidos.length) {
-      // Cuenta de un solo hotel: se pide solo lo permitido (las reglas no
-      // filtran; pedir todo daría error de permisos), como en la clásica.
-      const valores = [...restringidos, 'ambos', ...(nombre === 'documentos' ? [''] : [])];
-      const r = await fetchConLimite(
-        `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents:runQuery`,
-        {
-          method: 'POST',
-          headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            structuredQuery: {
-              from: [{ collectionId: nombre }],
-              limit: 10000,
-              where: {
-                fieldFilter: {
-                  field: { fieldPath: campoCentro },
-                  op: 'IN',
-                  value: { arrayValue: { values: valores.map(v => ({ stringValue: v })) } },
-                },
-              },
-            },
-          }),
-        },
-        30000,
-      );
-      if (r.status === 401 && reintento && sesion?.refreshToken) {
-        sesion = { ...sesion, idToken: '', expiraEn: 0 };
-        throw new Error('renovar');
-      }
-      if (!r.ok) throw new Error('Biblioteca respondió ' + r.status);
-      const j = await r.json();
-      return (Array.isArray(j) ? j : []).filter(x => x.document).map(x => docFirestore(x.document));
-    }
-    const salida = [];
-    let page = '';
-    do {
-      const u = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/${nombre}?pageSize=300${page ? '&pageToken=' + encodeURIComponent(page) : ''}`;
-      const r = await fetchConLimite(u, { headers: { Authorization: 'Bearer ' + token } });
-      if (r.status === 401 && reintento && sesion?.refreshToken) {
-        sesion = { ...sesion, idToken: '', expiraEn: 0 };
-        throw new Error('renovar');
-      }
-      if (!r.ok) throw new Error('Biblioteca respondió ' + r.status);
-      const j = await r.json();
-      salida.push(...(j.documents || []).map(docFirestore));
-      page = j.nextPageToken || '';
-    } while (page);
-    return salida;
-  };
+  const leerColeccion = (nombre, campoCentro) =>
+    leerColeccionFirestore(nombre, campoCentro, token, restringidos, reintento);
   let docs;
   try {
     docs = await leerColeccion('documentos', 'centro');
@@ -358,6 +377,17 @@ async function cargarBiblioteca(reintento = true) {
     pedidosRaw = [];
     avisoPedidos = ' No se pudieron leer los pedidos: ' + err.message;
   }
+  let avisoCompra = '';
+  try {
+    compra = prepararCompra(await leerColeccion('compra', 'c'))
+      .filter(it => centroPermitidoPermiso(permiso, it.c || ''));
+    compraCargada = true;
+  } catch (err) {
+    if (err.message === 'renovar') return cargarBiblioteca(false);
+    compra = [];
+    compraCargada = false;
+    avisoCompra = ' No se pudo leer la lista de la compra: ' + err.message;
+  }
   const vivos = docs.filter(d => !d.borrado && centroPermitidoPermiso(permiso, d.centro || ''));
   ideasGuardadas = vivos.filter(d => d.cat === CAT_IDEA).map(d => ({
     ...d, titulo: d.title, estado: 'guardada', favorito: Boolean(d.favorito),
@@ -367,7 +397,7 @@ async function cargarBiblioteca(reintento = true) {
   );
   biblioteca = vivos.filter(d => !esDocPlatario(d));
   $('#sesion').textContent = 'Salir de Biblioteca';
-  estado(`${biblioteca.length} documentos de Biblioteca leídos · ${pedidos.length} pedidos · ${ideasGuardadas.length} ideas guardadas · ${Object.keys(decisionesSync).length} decisiones de duplicados sincronizadas.${puedeEditarPermiso(permiso) ? '' : ' Tu cuenta es de solo lectura.'}${avisoPedidos}`);
+  estado(`${biblioteca.length} documentos de Biblioteca leídos · ${pedidos.length} pedidos · ${compra.filter(it => !it.hecho).length} en la lista de la compra · ${ideasGuardadas.length} ideas guardadas · ${Object.keys(decisionesSync).length} decisiones de duplicados sincronizadas.${puedeEditarPermiso(permiso) ? '' : ' Tu cuenta es de solo lectura.'}${avisoPedidos}${avisoCompra}`);
   for (const [clave, valor] of Object.entries(decisionesLocal)) {
     if (!(clave in decisionesSync)) guardarDecision(clave, valor).catch(() => {});
   }
@@ -399,6 +429,22 @@ async function escribirFirestore(coleccion, id, datos, borrarCampos = []) {
 
 async function guardarDocumento(id, datos) {
   return escribirFirestore('documentos', id, datos);
+}
+
+// Borrado directo (la lista de la compra es efímera, sin papelera, como en
+// la clásica; las reglas solo dejan borrar a admin/editor de ese centro).
+async function borrarFirestore(coleccion, id) {
+  const token = await tokenBiblioteca().catch(() => '');
+  if (!token) throw new Error('sin-sesion');
+  const r = await fetchConLimite(
+    `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/${coleccion}/${encodeURIComponent(id)}`,
+    { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } },
+    30000,
+  );
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    throw new Error(j.error?.message || 'Biblioteca respondió ' + r.status);
+  }
 }
 function pedirSesion(accion) {
   estado(`Entra en Biblioteca para ${accion}: se guarda con tu sesión y se ve en tus otros aparatos.`);
@@ -641,7 +687,14 @@ async function abrir(x) {
 
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-vista]');
-  if (t) { vista = t.dataset.vista; pintar(); return; }
+  if (t) {
+    vista = t.dataset.vista;
+    pintar();
+    if (vista === 'compra' && sesion?.refreshToken) {
+      cargarCompraSolo().then(pintar).catch(() => {});
+    }
+    return;
+  }
   const d = e.target.closest('[data-decision]');
   if (d) {
     decisionesLocal[d.dataset.decision] = d.dataset.valor;
@@ -693,7 +746,7 @@ document.addEventListener('click', e => {
 });
 
 $('#buscar').addEventListener('input', pintar);
-$('#centro').addEventListener('change', pintar);
+$('#centro').addEventListener('change', () => { compraBorrador.c = ''; pintar(); });
 $('#cerrar').onclick = () => $('#detalle').close();
 
 $('#importar').addEventListener('change', async e => {
@@ -723,6 +776,8 @@ $('#sesion').onclick = () => {
     biblioteca = [];
     pedidos = [];
     pedidosRaw = [];
+    compra = [];
+    compraCargada = false;
     permiso = null;
     ideasGuardadas = [];
     decisionesSync = {};
@@ -1591,17 +1646,7 @@ async function paqueteDesdeArchivo(file) {
 // ---- Pedido desde foto de la hoja de compra ----
 let hojaForm = null; // { grupos:[{ prov, nombre, lineas:[{q,n,nota,on}], entrega, savedId, via }] }
 function buscarProveedor(nombre) {
-  const n = norm(nombre);
-  if (!n) return null;
-  const ps = proveedores();
-  const palabras = t => norm(t).split(' ').filter(w => w.length >= 4);
-  return ps.find(d => norm(d.title) === n)
-    || ps.find(d => { const t = norm(d.title); return n.length >= 3 && (t.includes(n) || n.includes(t)); })
-    || ps.find(d => {
-      const a = palabras(d.title), b = palabras(n);
-      return a.length && b.length && a.some(w => b.includes(w));
-    })
-    || null;
+  return buscarProveedorNombre(nombre, proveedores());
 }
 function productoDeFicha(prov, nombre) {
   const ps = prov?.productos || [];
@@ -1637,6 +1682,10 @@ function datosGrupoHoja(g) {
   };
 }
 function pintarHoja() {
+  const etiquetaCentro = $('#hojaCentro').closest('label');
+  if (etiquetaCentro) {
+    etiquetaCentro.style.display = hojaForm?.grupos?.some(g => g.centro) ? 'none' : '';
+  }
   if (!hojaForm?.grupos.length) {
     $('#hojaGrupos').innerHTML = '';
     return;
@@ -1663,13 +1712,14 @@ function pintarHoja() {
         <input data-n value="${esc(l.n)}" aria-label="Producto">
         <span class="meta">${esc(l.nota || '')}</span>
       </div>`).join('')}
+      ${g.centro ? `<label>Centro<select data-centro-grupo>${opcionesCentro(false)}</select></label>` : ''}
       <label>Entrega<input data-entrega value="${esc(g.entrega)}" placeholder="Ej. jueves 12/11"></label>
       <p class="meta">${v.total ? `Estimado ${eur(v.total)}${v.sinPrecio ? ` + ${v.sinPrecio} sin precio` : ''}` : ''}</p>
       <div class="fila filaWrap">
-        <button type="button" data-hoja-act="copiar">Copiar</button>
-        ${g.prov?.email ? '<button type="button" data-hoja-act="mail">Correo</button>' : ''}
-        ${g.prov ? '<button type="button" data-hoja-act="preparado">Dejar preparado</button>' : ''}
-        ${wa ? '<button type="button" class="primario" data-hoja-act="wa">WhatsApp</button>' : ''}
+        <button type="button" data-hoja-act="copiar" ${g.guardando ? 'disabled' : ''}>Copiar</button>
+        ${g.prov?.email ? `<button type="button" data-hoja-act="mail" ${g.guardando ? 'disabled' : ''}>Correo</button>` : ''}
+        ${g.prov ? `<button type="button" data-hoja-act="preparado" ${g.guardando ? 'disabled' : ''}>Dejar preparado</button>` : ''}
+        ${wa ? `<button type="button" class="primario" data-hoja-act="wa" ${g.guardando ? 'disabled' : ''}>WhatsApp</button>` : ''}
       </div>
       <p class="meta">${g.via ? '✓ ' + esc({ wa: 'Enviado por WhatsApp', mail: 'Abierto en el correo', copiar: 'Copiado', preparado: 'Guardado preparado, listo para enviar' }[g.via] || '') : ''}</p>
     </section>`;
@@ -1683,6 +1733,13 @@ function pintarHoja() {
       row.querySelector('[data-n]').addEventListener('input', e => { l.n = e.target.value; });
     });
     card.querySelector('[data-entrega]').addEventListener('input', e => { g.entrega = e.target.value; });
+    const selCentro = card.querySelector('[data-centro-grupo]');
+    if (selCentro) {
+      selCentro.value = g.centro;
+      if (![...selCentro.options].some(o => o.value === selCentro.value)) selCentro.selectedIndex = 0;
+      g.centro = selCentro.value;
+      selCentro.addEventListener('change', () => { g.centro = selCentro.value; });
+    }
     card.querySelector('[data-prov]').addEventListener('change', e => {
       const prov = proveedorPorId(e.target.value);
       if (!prov) return;
@@ -1704,7 +1761,12 @@ function pintarHoja() {
   });
 }
 async function accionGrupoHoja(g, via) {
-  const centro = $('#hojaCentro').value;
+  if (g.guardando) return;
+  const centro = g.centro || $('#hojaCentro').value;
+  if (!centroPermitidoPermiso(permiso, centro)) {
+    $('#hojaEstado').textContent = 'Tu cuenta no puede hacer pedidos de ese centro.';
+    return;
+  }
   const v = datosGrupoHoja(g);
   if (!v.lineas.length && !v.extra.length) return;
   const texto = textoPedido({
@@ -1712,6 +1774,8 @@ async function accionGrupoHoja(g, via) {
     entrega: g.entrega, lineas: v.lineas, extra: v.extra,
   });
   const ventana = via === 'wa' ? window.open('', '_blank', 'noopener') : null;
+  g.guardando = true;
+  pintarHoja();
   if (g.prov) {
     const datos = {
       provId: g.prov.id, prov: g.prov.title, centro,
@@ -1729,11 +1793,26 @@ async function accionGrupoHoja(g, via) {
         await escribirFirestore('pedidos', g.savedId, { ...datos, ...selloCreacion() });
       }
     } catch (err) {
+      g.guardando = false;
       if (ventana) ventana.close();
       $('#hojaEstado').textContent = 'No se pudo guardar el pedido: ' + err.message;
+      pintarHoja();
       return;
     }
+    // Pedido guardado: tachar en la lista las líneas que venían de ella.
+    const { marcadas, fallos } = await marcarLineasCompraPedido(g);
+    if (fallos) {
+      $('#hojaEstado').textContent =
+        `Pedido guardado, pero ${fallos} línea(s) no se pudieron tachar en la lista. Vuelve a pulsar el mismo botón: no se duplica el pedido y se reintenta el tachado.`;
+    } else if (marcadas) {
+      $('#hojaEstado').textContent =
+        `Pedido guardado y ${marcadas} línea(s) tachadas en la lista de la compra.`;
+    }
+  } else if (g.lineas.some(l => l.compraId)) {
+    $('#hojaEstado').textContent =
+      'Sin ficha de proveedor solo se copia el texto: no se guarda pedido ni se tachan las líneas de la lista.';
   }
+  g.guardando = false;
   if (via === 'wa' && g.prov) {
     const url = `https://wa.me/${waNumero(g.prov.phone)}?text=${encodeURIComponent(marcarCentroWa(texto, nombreCentro(centro)))}`;
     if (ventana) ventana.location.href = url;
@@ -1790,6 +1869,553 @@ async function hojaDesdeFoto(file) {
   }
 }
 
+
+// ---- Tanda 3: lista de la compra compartida ----
+// Misma colección `compra` y mismo formato que la clásica
+// { t, c, hecho, por, createdAt, hechoAt? }: lo apuntado aquí se ve en la
+// clásica y al revés, sin migración. Platario lee por REST (sin el SDK en
+// tiempo real de la clásica), así que la pestaña se refresca sola cada
+// 15 segundos y con el botón «Actualizar»; no es instantáneo como allí.
+const centroFiltroCompra = () => $('#centro').value;
+const compraDelCentro = () => compra.filter(it => compraVisibleCentro(it, centroFiltroCompra()));
+const pendientesCompraCentro = () => compraDelCentro().filter(it => !it.hecho);
+const centroCompraDefecto = () => {
+  const f = centroFiltroCompra();
+  if (f !== 'todos' && centroPermitidoPermiso(permiso, f)) return f;
+  if (centroPermitidoPermiso(permiso, 'ambos')) return 'ambos';
+  return CENTROS_APP.find(c => centroPermitidoPermiso(permiso, c.id))?.id || 'guadiana';
+};
+
+async function cargarCompraSolo() {
+  const token = await tokenBiblioteca();
+  if (!token) return;
+  try {
+    compra = prepararCompra(await leerColeccionFirestore(
+      'compra', 'c', token, centrosRestringidos(permiso), true,
+    )).filter(it => centroPermitidoPermiso(permiso, it.c || ''));
+  } catch (err) {
+    if (err.message !== 'renovar') throw err;
+    const token2 = await tokenBiblioteca();
+    compra = prepararCompra(await leerColeccionFirestore(
+      'compra', 'c', token2, centrosRestringidos(permiso), false,
+    )).filter(it => centroPermitidoPermiso(permiso, it.c || ''));
+  }
+  compraCargada = true;
+}
+
+function filaCompraHtml(it, editable) {
+  if (editandoCompraId === it.id) {
+    return `<div class="compraEditar" data-id="${esc(it.id)}">
+      <input id="compraEditTexto" maxlength="200" value="${esc(compraEditBorrador.t)}" aria-label="Texto de la línea">
+      <select id="compraEditCentro" aria-label="Centro">${opcionesCentro(true)}${['guadiana', 'hotel2', 'ambos'].includes(it.c) ? '' : `<option value="${esc(it.c)}">${esc(nombreCentro(it.c))}</option>`}</select>
+      <button type="button" class="primario" data-compra="guardar-edicion" data-id="${esc(it.id)}">Guardar</button>
+      <button type="button" data-compra="cancelar-edicion">Cancelar</button>
+    </div>`;
+  }
+  const meta = [nombreCentro(it.c), it.por ? it.por.split('@')[0] : ''].filter(Boolean).join(' · ');
+  return `<div class="compraFila ${it.hecho ? 'hecho' : ''}" data-id="${esc(it.id)}">
+    <button type="button" class="ck" data-compra="alternar" data-id="${esc(it.id)}"
+      title="${it.hecho ? 'Volver a pendiente' : 'Tachar como comprado'}"
+      aria-label="${it.hecho ? 'Volver a pendiente' : 'Tachar como comprado'}" ${editable ? '' : 'disabled'}>${it.hecho ? '✓' : ''}</button>
+    <span class="tx">${esc(it.t)}<small>${esc(meta)}</small></span>
+    ${editable ? `<button type="button" class="mini" data-compra="editar" data-id="${esc(it.id)}">Editar</button>
+    <button type="button" class="mini" data-compra="borrar" data-id="${esc(it.id)}" title="Quitar de la lista" aria-label="Quitar">✕</button>` : '<span></span><span></span>'}
+  </div>`;
+}
+
+function gruposCompraHtml(items, editable) {
+  const orden = ['guadiana', 'hotel2', 'ambos'];
+  const claves = [...orden.filter(c => items.some(it => it.c === c)),
+    ...[...new Set(items.map(it => it.c))].filter(c => !orden.includes(c))];
+  return claves.map(c => `<h3 class="compraGrupo">${esc(nombreCentro(c))}</h3>`
+    + items.filter(it => it.c === c).map(it => filaCompraHtml(it, editable)).join('')).join('');
+}
+
+function pintarListaCompra() {
+  if (!sesion?.refreshToken) {
+    $('#lista').innerHTML = `<div class="vacio"><b>Lista de la compra</b>
+      <p>Entra en Biblioteca para ver y apuntar lo que falta en cada hotel. Es la misma lista que la de la Biblioteca clásica.</p>
+      <button class="primario" data-accion="entrar">Entrar en Biblioteca</button></div>`;
+    return;
+  }
+  const editable = puedeEditar();
+  const delCentro = compraDelCentro();
+  const q = norm($('#buscar').value);
+  const visibles = q
+    ? delCentro.filter(it => norm(`${it.t} ${it.por} ${nombreCentro(it.c)}`).includes(q))
+    : delCentro;
+  const pend = visibles.filter(it => !it.hecho);
+  const hechos = visibles.filter(it => it.hecho)
+    .sort((a, b) => String(b.hechoAt || '').localeCompare(String(a.hechoAt || '')));
+  const pendCentro = pendientesCompraCentro().length;
+  const hechosCentro = delCentro.filter(it => it.hecho).length;
+  $('#lista').innerHTML = `<section class="compraPanel">
+    <div class="compraCab"><h2>Lista de la compra</h2>
+      <button type="button" data-compra="actualizar">Actualizar</button></div>
+    <p class="meta">${compraCargada
+      ? `${pendCentro} por comprar${centroFiltroCompra() === 'todos' ? ' entre los dos hoteles' : ' en ' + nombreCentro(centroFiltroCompra())}. Se actualiza sola cada 15 segundos en esta pestaña (la clásica es al instante).`
+      : 'Leyendo la lista…'}</p>
+    ${editable ? `<form class="compraAdd" id="compraAddForm">
+        <input id="compraNuevo" maxlength="200" placeholder="Añadir… (ej. 2 kg de cebolla)" value="${esc(compraBorrador.t)}" enterkeyhint="done">
+        <select id="compraCentro" aria-label="Centro">${opcionesCentro(true)}</select>
+        <button class="primario" type="submit">Añadir</button>
+      </form>`
+      : '<p class="meta">Tu cuenta es de solo lectura: puedes ver y enviar la lista, no cambiarla.</p>'}
+    <div class="compraAcciones">
+      <button type="button" data-compra="enviar" ${pendCentro ? '' : 'disabled'}>Enviar la lista</button>
+      <button type="button" data-compra="copiar" ${pendCentro ? '' : 'disabled'}>Copiar lista</button>
+      ${editable ? `<button type="button" class="primario" data-compra="a-pedidos" ${pendCentro ? '' : 'disabled'}>Pasar a pedidos (${pendCentro})</button>
+      <button type="button" data-compra="foto">Foto de hoja escrita</button>
+      ${hechosCentro ? `<button type="button" data-compra="limpiar">Quitar lo tachado (${hechosCentro})</button>` : ''}` : ''}
+    </div>
+    ${pend.length ? gruposCompraHtml(pend, editable)
+      : `<p class="meta">${q ? 'Nada pendiente con esa búsqueda.' : 'No falta nada. Escribe arriba lo que haya que comprar.'}</p>`}
+    ${hechos.length ? `<h3 class="compraGrupo">Comprado (${hechos.length})</h3>${gruposCompraHtml(hechos, editable)}` : ''}
+  </section>`;
+  const sel = $('#compraCentro');
+  if (sel) {
+    sel.value = compraBorrador.c || centroCompraDefecto();
+    if (![...sel.options].some(o => o.value === sel.value)) sel.selectedIndex = 0;
+    compraBorrador.c = sel.value;
+    sel.addEventListener('change', () => { compraBorrador.c = sel.value; });
+  }
+  const inp = $('#compraNuevo');
+  if (inp) inp.addEventListener('input', () => { compraBorrador.t = inp.value; });
+  $('#compraAddForm')?.addEventListener('submit', e => { e.preventDefault(); anadirCompra(); });
+  const editSel = $('#compraEditCentro');
+  if (editSel) {
+    editSel.value = compraEditBorrador.c;
+    if (![...editSel.options].some(o => o.value === editSel.value)) editSel.selectedIndex = 0;
+    compraEditBorrador.c = editSel.value;
+    editSel.addEventListener('change', () => { compraEditBorrador.c = editSel.value; });
+    $('#compraEditTexto').addEventListener('input', e => { compraEditBorrador.t = e.target.value; });
+    $('#compraEditTexto').focus();
+  }
+  $('#lista').querySelectorAll('[data-compra]').forEach(b =>
+    b.addEventListener('click', () => accionCompra(b.dataset.compra, b.dataset.id)));
+}
+
+async function refrescarCompraConError(err, que) {
+  estado(`No se pudo ${que}: ${err.message}. Se recarga la lista para ver cómo quedó.`);
+  await cargarCompraSolo().catch(() => {});
+  pintar();
+}
+
+async function anadirCompra() {
+  if (!exigirSesionEdicion('apuntar en la lista')) return;
+  const t = compraBorrador.t.trim().slice(0, 200);
+  const c = compraBorrador.c || centroCompraDefecto();
+  if (!t) { $('#compraNuevo')?.focus(); return; }
+  if (!centroPermitidoPermiso(permiso, c)) { estado('Tu cuenta no puede apuntar en ese centro.'); return; }
+  const id = nuevoId();
+  const datos = { t, c, hecho: false, por: sesion?.email || '', createdAt: new Date() };
+  try {
+    await escribirFirestore('compra', id, datos);
+    compra = prepararCompra([...compra, { ...datos, id, createdAt: datos.createdAt.toISOString() }]);
+    compraBorrador.t = '';
+    pintar();
+    $('#compraNuevo')?.focus();
+    estado(`Apuntado en ${nombreCentro(c)}: ${t}. Ya se ve en la Biblioteca clásica.`);
+  } catch (err) { refrescarCompraConError(err, 'apuntar'); }
+}
+
+async function accionCompra(accion, id) {
+  const it = compra.find(x => x.id === id);
+  if (accion === 'actualizar') {
+    estado('Actualizando la lista…');
+    try {
+      await cargarCompraSolo();
+      pintar();
+      estado(`Lista actualizada: ${pendientesCompraCentro().length} por comprar.`);
+    } catch (err) { estado('No se pudo actualizar la lista: ' + err.message); }
+    return;
+  }
+  if (accion === 'enviar') return enviarListaCompra();
+  if (accion === 'copiar') return copiarListaCompra();
+  if (accion === 'a-pedidos') return abrirConversionCompra();
+  if (accion === 'foto') return abrirFotoCompra();
+  if (!exigirSesionEdicion('cambiar la lista')) return;
+  try {
+    if (accion === 'alternar' && it) {
+      if (it.hecho) await escribirFirestore('compra', id, { hecho: false }, ['hechoAt']);
+      else await escribirFirestore('compra', id, { hecho: true, hechoAt: new Date() });
+      compra = compra.map(x => x.id === id
+        ? { ...x, hecho: !it.hecho, hechoAt: it.hecho ? '' : new Date().toISOString() } : x);
+      pintar();
+    } else if (accion === 'editar' && it) {
+      editandoCompraId = id;
+      compraEditBorrador = { t: it.t, c: it.c };
+      pintar();
+    } else if (accion === 'cancelar-edicion') {
+      editandoCompraId = null;
+      pintar();
+    } else if (accion === 'guardar-edicion' && it) {
+      const t = compraEditBorrador.t.trim().slice(0, 200);
+      const c = compraEditBorrador.c;
+      if (!t) { estado('La línea no puede quedar vacía.'); return; }
+      if (!centroPermitidoPermiso(permiso, c)) { estado('Tu cuenta no puede mover la línea a ese centro.'); return; }
+      await escribirFirestore('compra', id, { t, c });
+      compra = compra.map(x => x.id === id ? { ...x, t, c } : x);
+      editandoCompraId = null;
+      pintar();
+      estado('Línea guardada; se ve igual en la Biblioteca clásica.');
+    } else if (accion === 'borrar' && it) {
+      await borrarFirestore('compra', id);
+      compra = compra.filter(x => x.id !== id);
+      if (editandoCompraId === id) editandoCompraId = null;
+      pintar();
+      estado(`Quitado de la lista: ${it.t}`);
+    } else if (accion === 'limpiar') {
+      const hechos = compraDelCentro().filter(x => x.hecho);
+      if (!hechos.length) return;
+      if (!confirm(`¿Quitar de la lista las ${hechos.length} cosas ya compradas?`)) return;
+      for (const h of hechos) await borrarFirestore('compra', h.id);
+      const ids = new Set(hechos.map(h => h.id));
+      compra = compra.filter(x => !ids.has(x.id));
+      pintar();
+      estado('Lo tachado se ha quitado de la lista.');
+    }
+  } catch (err) { refrescarCompraConError(err, 'guardar el cambio'); }
+}
+
+async function copiarListaCompra() {
+  const txt = textoListaCompraWa(pendientesCompraCentro(), CENTROS_COMPRA);
+  try {
+    await navigator.clipboard.writeText(txt);
+    estado('Lista copiada con el hotel destacado: pégala en WhatsApp o en el correo.');
+  } catch { estado(txt); }
+}
+
+async function enviarListaCompra() {
+  const txt = textoListaCompraWa(pendientesCompraCentro(), CENTROS_COMPRA);
+  try {
+    const share = window.Capacitor?.Plugins?.Share;
+    if (share) { await share.share({ title: 'Lista de la compra', text: txt, dialogTitle: 'Enviar la lista' }); return; }
+    if (/Android|iPhone|iPad/.test(navigator.userAgent) && navigator.share) {
+      await navigator.share({ title: 'Lista de la compra', text: txt });
+      return;
+    }
+  } catch (e) {
+    if (e && (e.name === 'AbortError' || /cancel/i.test(String(e.message)))) return;
+  }
+  copiarListaCompra();
+}
+
+// ---- De la lista a pedidos por proveedor ----
+let conversionForm = null; // { lineas: [{ compraId, t, c, destino, provId, on }] }
+
+function abrirConversionCompra() {
+  if (!exigirSesionEdicion('pasar la lista a pedidos')) return;
+  const destinoDefecto = centroFiltroCompra() !== 'todos'
+    ? centroFiltroCompra()
+    : CENTROS_APP.find(c => centroPermitidoPermiso(permiso, c.id))?.id || 'guadiana';
+  conversionForm = {
+    lineas: lineasCompraParaPedidos(pendientesCompraCentro(), proveedores())
+      .map(l => ({ ...l, destino: l.centro || destinoDefecto })),
+  };
+  $('#compraPedidosEstado').textContent = '';
+  pintarConversionCompra();
+  $('#compraPedidosDialogo').showModal();
+}
+
+function pintarConversionCompra() {
+  const ops = proveedores();
+  $('#compraPedidosLineas').innerHTML = conversionForm.lineas.map((l, i) => `
+    <div class="fotoFila ${l.on ? '' : 'off'}" data-i="${i}">
+      <input type="checkbox" data-on ${l.on ? 'checked' : ''} style="width:auto" aria-label="Pasar a pedido">
+      <span><input data-t value="${esc(l.t)}" maxlength="200" aria-label="Producto">
+        <span class="meta">${esc(nombreCentro(l.c))}${l.provNombre ? ' · proveedor detectado: ' + esc(l.provNombre) : ''}</span></span>
+      <span>
+        <select data-prov aria-label="Proveedor">
+          <option value="">Sin proveedor</option>
+          ${ops.map(o => `<option value="${esc(o.id)}" ${l.provId === o.id ? 'selected' : ''}>${esc(o.title)}</option>`).join('')}
+        </select>
+        ${l.centro ? '' : `<select data-destino aria-label="Hotel del pedido">${opcionesCentro(false)}</select>`}
+      </span>
+    </div>`).join('')
+    || '<p class="meta">No hay nada pendiente en este centro.</p>';
+  $('#compraPedidosLineas').querySelectorAll('.fotoFila').forEach(row => {
+    const l = conversionForm.lineas[+row.dataset.i];
+    row.querySelector('[data-on]').addEventListener('change', e => {
+      l.on = e.target.checked;
+      row.classList.toggle('off', !l.on);
+    });
+    row.querySelector('[data-t]').addEventListener('input', e => { l.t = e.target.value; });
+    row.querySelector('[data-prov]').addEventListener('change', e => { l.provId = e.target.value; });
+    const destino = row.querySelector('[data-destino]');
+    if (destino) {
+      destino.value = l.destino;
+      if (![...destino.options].some(o => o.value === destino.value)) destino.selectedIndex = 0;
+      l.destino = destino.value;
+      destino.addEventListener('change', () => { l.destino = destino.value; });
+    }
+  });
+}
+
+function abrirPedidosAgrupados(grupos, aviso) {
+  hojaForm = { grupos };
+  $('#hojaTitulo').textContent = 'Pedidos por proveedor';
+  $('#hojaFoto').closest('label').style.display = 'none';
+  $('#hojaFoto').value = '';
+  $('#hojaCentro').innerHTML = opcionesCentro(false);
+  $('#hojaCentro').value = grupos[0]?.centro || 'guadiana';
+  if (![...$('#hojaCentro').options].some(o => o.value === $('#hojaCentro').value)) {
+    $('#hojaCentro').selectedIndex = 0;
+  }
+  $('#hojaEstado').textContent = aviso;
+  pintarHoja();
+  $('#hojaDialogo').showModal();
+}
+
+function prepararPedidosDesdeCompra() {
+  const revisadas = conversionForm.lineas
+    .filter(l => l.on && l.t.trim())
+    .map(l => {
+      const { q, n } = separarCantidadCompra(l.t.trim());
+      const prov = proveedorPorId(l.provId);
+      return {
+        compraId: l.compraId, q, n, nota: '', on: true,
+        provId: l.provId, provNombre: prov ? prov.title : '',
+        centro: l.centro || l.destino,
+      };
+    });
+  if (!revisadas.length) {
+    $('#compraPedidosEstado').textContent = 'Marca al menos una línea para preparar pedidos.';
+    return;
+  }
+  const grupos = agruparLineasCompraPedidos(revisadas, proveedores());
+  $('#compraPedidosDialogo').close();
+  abrirPedidosAgrupados(grupos,
+    'Pedidos preparados desde la lista. Al guardar o enviar cada uno, sus líneas se tachan en la lista y no se vuelven a pasar.');
+}
+
+// Al guardar un pedido nacido de la lista, sus líneas se tachan como en la
+// clásica (hecho + hechoAt): salen de pendientes y no se reconvierten.
+async function marcarLineasCompraPedido(g) {
+  const ids = [...new Set(g.lineas.filter(l => l.on && l.compraId && (l.q.trim() || l.n.trim())).map(l => l.compraId))];
+  let marcadas = 0;
+  let fallos = 0;
+  for (const id of ids) {
+    try {
+      await escribirFirestore('compra', id, { hecho: true, hechoAt: new Date() });
+      compra = compra.map(x => x.id === id
+        ? { ...x, hecho: true, hechoAt: new Date().toISOString() } : x);
+      marcadas++;
+    } catch { fallos++; }
+  }
+  return { marcadas, fallos };
+}
+
+// ---- Foto de la hoja escrita a mano, a la lista o a pedidos ----
+let fotoCompra = null; // { lineas, modo, leyendo }
+
+function abrirFotoCompra() {
+  if (!exigirSesionEdicion('pasar la hoja a la lista')) return;
+  fotoCompra = { lineas: [], modo: 'lista', leyendo: false };
+  $('#fotoCompraFile').value = '';
+  $('#fotoCompraMasFile').value = '';
+  $('#fotoCompraCentro').innerHTML = opcionesCentro(true);
+  $('#fotoCompraCentro').value = centroCompraDefecto();
+  if (![...$('#fotoCompraCentro').options].some(o => o.value === $('#fotoCompraCentro').value)) {
+    $('#fotoCompraCentro').selectedIndex = 0;
+  }
+  $('#fotoCompraEstado').textContent = 'Elige la foto de la hoja; se revisa antes de guardar nada.';
+  pintarFotoCompra();
+  $('#fotoCompraDialogo').showModal();
+}
+
+async function leerFotosCompra(files, anadir = false) {
+  const fotos = [...(files || [])].filter(f => /^image\//.test(f.type) || !f.type);
+  if (!fotos.length || fotoCompra.leyendo) return;
+  fotoCompra.leyendo = true;
+  if (!anadir) fotoCompra.lineas = [];
+  const hojaBase = fotoCompra.lineas.length
+    ? Math.max(...fotoCompra.lineas.map(l => l.hoja)) : 0;
+  let listas = 0;
+  const aviso = () => {
+    $('#fotoCompraEstado').textContent = fotos.length > 1
+      ? `Leyendo ${fotos.length} hojas… (${listas} de ${fotos.length} listas)`
+      : 'Leyendo la hoja…';
+  };
+  aviso();
+  pintarFotoCompra();
+  const leer = async f => {
+    try {
+      return await llamarLector('/compra', {
+        imagen: await reducirFoto(f, 1600), tipo: 'image/jpeg',
+        proveedores: proveedores().map(d => d.title).slice(0, 200),
+      });
+    } catch (e) { return { error: e.message || 'no se pudo leer la foto.' }; }
+    finally { listas++; aviso(); }
+  };
+  const res = new Array(fotos.length);
+  let sig = 0;
+  await Promise.all(Array.from({ length: Math.min(3, fotos.length) }, async () => {
+    while (sig < fotos.length) { const i = sig++; res[i] = await leer(fotos[i]); }
+  }));
+  fotoCompra.leyendo = false;
+  let centroLeido = '';
+  const fallos = [];
+  res.forEach((r, i) => {
+    const hoja = hojaBase + i + 1;
+    if (r.error) { fallos.push(`Hoja ${hoja}: ${r.error}`); return; }
+    centroLeido = centroLeido || r.centro || '';
+    fotoCompra.lineas.push(...lineasFotoCompra(r, {
+      hoja, existentes: compra, previas: fotoCompra.lineas, proveedores: proveedores(),
+    }));
+  });
+  if (!anadir && fotoCompra.lineas.length) {
+    // Si casi todo lleva proveedor, lo normal es hacer pedidos; si no, lista.
+    fotoCompra.modo = fotoCompra.lineas.filter(l => l.prov).length * 2 >= fotoCompra.lineas.length
+      ? 'pedidos' : 'lista';
+    fotoCompra.lineas.forEach(l => { l.ok = okPorDefectoFotoCompra(l, fotoCompra.modo); });
+    const sel = $('#fotoCompraCentro');
+    if (centroLeido && [...sel.options].some(o => o.value === centroLeido)) sel.value = centroLeido;
+  } else {
+    fotoCompra.lineas.filter(l => l.hoja > hojaBase)
+      .forEach(l => { l.ok = okPorDefectoFotoCompra(l, fotoCompra.modo); });
+  }
+  $('#fotoCompraEstado').textContent = [
+    fotoCompra.lineas.length
+      ? 'Hoja leída. Revisa cada línea antes de guardar: no se ha guardado nada todavía.'
+      : 'No se ha encontrado ninguna línea en la foto.',
+    ...fallos,
+  ].join(' ');
+  pintarFotoCompra();
+}
+
+function pintarFotoCompra() {
+  if (!fotoCompra) return;
+  $('#fotoCompraModo').querySelectorAll('[data-modo-foto]').forEach(b =>
+    b.classList.toggle('on', b.dataset.modoFoto === fotoCompra.modo));
+  const ops = proveedores().map(d => d.title);
+  const varias = new Set(fotoCompra.lineas.map(l => l.hoja)).size > 1;
+  $('#fotoCompraLineas').innerHTML = fotoCompra.lineas.map((l, i) => {
+    const tags = [
+      varias ? `H${l.hoja}` : '',
+      l.marcada ? 'Marcada ✓' : l.rep ? 'Repetida' : (fotoCompra.modo === 'lista' && l.ya) ? 'Ya en la lista' : '',
+      l.guardadaId ? 'Ya guardada' : '',
+    ].filter(Boolean);
+    const provOps = l.prov && !ops.includes(l.prov) ? [l.prov, ...ops] : ops;
+    return `<div class="fotoFila ${l.duda ? 'duda' : ''} ${l.ok ? '' : 'off'}" data-i="${i}">
+      <input type="checkbox" data-ok ${l.ok ? 'checked' : ''} ${l.guardadaId ? 'disabled' : ''} style="width:auto" aria-label="Añadir">
+      <span><input data-t value="${esc(l.t)}" maxlength="200" aria-label="Línea leída">
+        ${tags.length ? `<span class="tags">${tags.map(t => `<span>${esc(t)}</span>`).join('')}</span>` : ''}</span>
+      <select data-prov aria-label="Proveedor">
+        <option value="">Sin proveedor</option>
+        ${provOps.map(t => `<option ${t === l.prov ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+        <option value="__otro">Otro (escribir)…</option>
+      </select>
+    </div>`;
+  }).join('');
+  $('#fotoCompraLineas').querySelectorAll('.fotoFila').forEach(row => {
+    const l = fotoCompra.lineas[+row.dataset.i];
+    row.querySelector('[data-ok]').addEventListener('change', e => {
+      l.ok = e.target.checked;
+      row.classList.toggle('off', !l.ok);
+      contarFotoCompra();
+    });
+    row.querySelector('[data-t]').addEventListener('input', e => { l.t = e.target.value; });
+    const sel = row.querySelector('[data-prov]');
+    sel.addEventListener('change', () => {
+      if (sel.value !== '__otro') { l.prov = sel.value; return; }
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.placeholder = 'Proveedor';
+      inp.maxLength = 80;
+      inp.value = l.prov;
+      sel.replaceWith(inp);
+      inp.focus();
+      inp.select();
+      let hecho = false;
+      const fin = ok => { if (hecho) return; hecho = true; if (ok) l.prov = inp.value.trim(); pintarFotoCompra(); };
+      inp.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); fin(true); }
+        if (e.key === 'Escape') { e.preventDefault(); fin(false); }
+      });
+      inp.addEventListener('blur', () => fin(true));
+    });
+  });
+  contarFotoCompra();
+}
+
+function contarFotoCompra() {
+  const n = fotoCompra.lineas.filter(l => l.ok && l.t.trim() && !l.guardadaId).length;
+  const btn = $('#fotoCompraGuardar');
+  btn.disabled = !n || fotoCompra.leyendo;
+  btn.textContent = fotoCompra.modo === 'pedidos'
+    ? (n ? `Preparar pedidos (${n})` : 'Preparar pedidos')
+    : (n ? `Añadir ${n} a la lista` : 'Añadir a la lista');
+}
+
+async function guardarFotoCompra() {
+  const centro = $('#fotoCompraCentro').value;
+  const nuevas = fotoCompra.lineas.filter(l => l.ok && l.t.trim() && !l.guardadaId);
+  if (!nuevas.length) return;
+  if (fotoCompra.modo === 'pedidos') {
+    const destino = CENTROS_APP.some(c => c.id === centro) ? centro
+      : centroFiltroCompra() !== 'todos' ? centroFiltroCompra()
+        : CENTROS_APP.find(c => centroPermitidoPermiso(permiso, c.id))?.id || 'guadiana';
+    const revisadas = nuevas.map(l => {
+      const editada = l.t.trim() !== l.t0;
+      const { q, n } = editada ? separarCantidadCompra(l.t.trim()) : { q: l.q, n: l.n };
+      const prov = buscarProveedorNombre(l.prov, proveedores());
+      return {
+        q, n, nota: editada ? '' : l.notas, on: true,
+        provId: prov ? prov.id : '', provNombre: l.prov, centro: destino,
+      };
+    });
+    const grupos = agruparLineasCompraPedidos(revisadas, proveedores(), destino);
+    $('#fotoCompraDialogo').close();
+    abrirPedidosAgrupados(grupos,
+      'Pedidos preparados desde la foto. Revisa cada uno antes de enviarlo: no se ha guardado nada todavía.');
+    return;
+  }
+  if (!centroPermitidoPermiso(permiso, centro)) {
+    $('#fotoCompraEstado').textContent = 'Tu cuenta no puede apuntar en ese centro.';
+    return;
+  }
+  const btn = $('#fotoCompraGuardar');
+  btn.disabled = true;
+  let guardadas = 0;
+  let fallo = '';
+  for (const l of nuevas) {
+    const base = l.t.trim();
+    const t = (base + (l.prov && !norm(base).endsWith(norm(l.prov)) ? ` · ${l.prov}` : '')).slice(0, 200);
+    const id = nuevoId();
+    try {
+      await escribirFirestore('compra', id, {
+        t, c: centro, hecho: false, por: sesion?.email || '', createdAt: new Date(),
+      });
+      l.guardadaId = id;
+      guardadas++;
+    } catch (e) { fallo = e.message; }
+  }
+  if (fallo) {
+    $('#fotoCompraEstado').textContent =
+      `Se guardaron ${guardadas} y alguna falló (${fallo}). Las guardadas quedan marcadas y no se duplican si reintentas.`;
+    pintarFotoCompra();
+    cargarCompraSolo().then(pintar).catch(() => {});
+    return;
+  }
+  $('#fotoCompraDialogo').close();
+  vista = 'compra';
+  await cargarCompraSolo().catch(() => {});
+  pintar();
+  estado(guardadas === 1
+    ? `1 cosa añadida a la lista de ${nombreCentro(centro)}; ya se ve en la clásica.`
+    : `${guardadas} cosas añadidas a la lista de ${nombreCentro(centro)}; ya se ven en la clásica.`);
+}
+
+// Refresco de la pestaña de compra (REST, sin tiempo real del SDK).
+setInterval(() => {
+  if (vista !== 'compra' || !sesion?.refreshToken || document.hidden) return;
+  if (document.querySelector('dialog[open]') || editandoCompraId) return;
+  if ($('#lista').contains(document.activeElement)) return;
+  cargarCompraSolo().then(pintar).catch(() => {});
+}, 15000);
+
+
 // ---- Botones y formularios de las tandas 1 y 2 ----
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-accion]');
@@ -1829,6 +2455,8 @@ $('#nuevoProveedor').onclick = () => abrirProveedor(null);
 $('#pedidoFoto').onclick = () => {
   if (!exigirSesionEdicion('hacer pedidos desde foto')) return;
   hojaForm = { grupos: [] };
+  $('#hojaTitulo').textContent = 'Pedido desde foto de la hoja de compra';
+  $('#hojaFoto').closest('label').style.display = '';
   $('#hojaFoto').value = '';
   $('#hojaCentro').innerHTML = opcionesCentro(false);
   $('#hojaCentro').value = $('#centro').value !== 'todos' ? $('#centro').value : 'guadiana';
@@ -1857,7 +2485,7 @@ $('#proveedorForm').addEventListener('submit', e => {
   e.preventDefault();
   guardarProveedor();
 });
-for (const id of ['#pedidoForm', '#recepcionForm', '#hojaForm']) {
+for (const id of ['#pedidoForm', '#recepcionForm', '#hojaForm', '#compraPedidosForm', '#fotoCompraForm']) {
   $(id).addEventListener('submit', e => {
     if (e.submitter?.value !== 'cancelar') e.preventDefault();
   });
@@ -1870,6 +2498,16 @@ $('#pedCopiar').onclick = () => accionPedido('copiar');
 $('#pedMail').onclick = () => accionPedido('mail');
 $('#pedWa').onclick = () => accionPedido('wa');
 $('#recGuardar').onclick = guardarRecepcion;
+$('#compraPedidosPreparar').onclick = prepararPedidosDesdeCompra;
+$('#fotoCompraFile').addEventListener('change', e => leerFotosCompra(e.target.files));
+$('#fotoCompraMasFile').addEventListener('change', e => leerFotosCompra(e.target.files, true));
+$('#fotoCompraModo').querySelectorAll('[data-modo-foto]').forEach(b =>
+  b.addEventListener('click', () => {
+    fotoCompra.modo = b.dataset.modoFoto;
+    fotoCompra.lineas.forEach(l => { if (!l.guardadaId) l.ok = okPorDefectoFotoCompra(l, fotoCompra.modo); });
+    pintarFotoCompra();
+  }));
+$('#fotoCompraGuardar').onclick = guardarFotoCompra;
 $('#recFoto').addEventListener('change', e => albaranDesdeFoto(e.target.files[0]));
 $('#recPaquete').addEventListener('change', e => paqueteDesdeArchivo(e.target.files[0]));
 $('#recCopiarReclamo').onclick = async () => {
