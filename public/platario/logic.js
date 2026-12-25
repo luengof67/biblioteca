@@ -488,6 +488,10 @@ const UNIDADES_CANT = {
   caja: 'caja', cajas: 'caja', bandeja: 'bandeja', bandejas: 'bandeja',
   bolsa: 'bolsa', bolsas: 'bolsa', paquete: 'paquete', paquetes: 'paquete',
   pieza: 'pieza', piezas: 'pieza', docena: 'docena', docenas: 'docena',
+  botella: 'botella', botellas: 'botella', lata: 'lata', latas: 'lata',
+  bote: 'bote', botes: 'bote', saco: 'saco', sacos: 'saco',
+  cubo: 'cubo', cubos: 'cubo', estuche: 'estuche', estuches: 'estuche',
+  garrafa: 'garrafa', garrafas: 'garrafa', tarro: 'tarro', tarros: 'tarro',
 };
 export function cantidadNum(txt) {
   const t = texto(txt);
@@ -537,7 +541,7 @@ export function lineasRecepcionDePedido(p) {
   for (const x of arr(p?.extra)) {
     const textoExtra = texto(typeof x === 'object' && x ? [x.q, x.n].filter(Boolean).join(' ') : x);
     let [q, resto] = partirCantidad(textoExtra);
-    const uni = q && resto.match(/^\s*(kg|kilos?|g|gr|l|litros?|ml|cl|uds?|unidades?|cajas?|bandejas?|bolsas?|paquetes?|piezas?|docenas?)\b/i);
+    const uni = q && resto.match(/^\s*(kg|kilos?|g|gr|l|litros?|ml|cl|uds?|unidades?|cajas?|bandejas?|bolsas?|paquetes?|piezas?|docenas?|botellas?|latas?|botes?|sacos?|cubos?|estuches?|garrafas?|tarros?)\b/i);
     if (uni) { q = `${q} ${uni[1].toLowerCase()}`; resto = resto.slice(uni[0].length); }
     const producto = (q ? resto.replace(/^\s*(de\s+)?/i, '') : textoExtra).trim() || textoExtra;
     lineas.push({ producto, pedida: q || '', precio: '' });
@@ -800,3 +804,179 @@ export const centrosRestringidos = p => {
   const centros = arr(p.centros).filter(x => ['guadiana', 'hotel2'].includes(x));
   return centros.length && !arr(p.centros).includes('ambos') ? centros : [];
 };
+
+// ---- Tanda 3: lista de la compra compartida ----
+// Misma colección `compra` y mismo formato que la Biblioteca clásica:
+// { t, c: 'guadiana'|'hotel2'|'ambos', hecho, por, createdAt, hechoAt? }.
+// No se añade ningún campo: al pasar una línea a pedido se tacha como en
+// la clásica (hecho + hechoAt), así la clásica la ve en «Comprado» y no
+// se vuelve a convertir. Serviciario Compra es otra cosa y no se toca.
+export const CENTROS_COMPRA = [
+  { id: 'guadiana', name: 'Hotel Guadiana', short: 'Guadiana' },
+  { id: 'hotel2', name: 'Hotel Cumbria', short: 'Cumbria' },
+];
+
+// Lista para enviar/compartir, igual que la clásica: un bloque por hotel
+// con su encabezado destacado, sin mezclar Guadiana y Cumbria. Lo de ambos
+// centros va en su propio bloque y lo sin centro conocido no se asigna.
+export function textoListaCompraWa(items = [], centros = CENTROS_COMPRA) {
+  const bloques = [];
+  const bloque = (titulo, lineas) => {
+    if (lineas.length) bloques.push(`${encabezadoCentroWa(titulo)}\n${lineas.map(t => `- ${t}`).join('\n')}`);
+  };
+  const textoDe = it => texto(it?.t);
+  for (const c of centros) {
+    bloque(c.name, arr(items).filter(it => it && it.c === c.id).map(textoDe).filter(Boolean));
+  }
+  bloque('Ambos centros', arr(items).filter(it => it && it.c === 'ambos').map(textoDe).filter(Boolean));
+  const conocidos = new Set([...centros.map(c => c.id), 'ambos']);
+  bloque('Sin centro asignado', arr(items).filter(it => it && !conocidos.has(it.c)).map(textoDe).filter(Boolean));
+  return bloques.length ? `Lista de la compra:\n\n${bloques.join('\n\n')}` : 'Lista de la compra:';
+}
+
+// Líneas tal como las guarda la clásica, ordenadas por creación (la clásica
+// pide orderBy createdAt asc). Los campos extra que traiga un documento se
+// conservan en el objeto, pero Platario solo escribe t/c/hecho/hechoAt.
+export function prepararCompra(xs) {
+  return arr(xs)
+    .filter(x => x && typeof x === 'object' && texto(x.t))
+    .map(x => ({ ...x, id: texto(x.id), t: texto(x.t), c: texto(x.c), hecho: Boolean(x.hecho), por: texto(x.por) }))
+    .sort((a, b) => texto(a.createdAt).localeCompare(texto(b.createdAt)) || a.id.localeCompare(b.id));
+}
+
+export const compraVisibleCentro = (it, filtro) =>
+  !filtro || filtro === 'todos' || it?.c === filtro || it?.c === 'ambos';
+
+// «2 kg de cebolla» → { q: '2 kg', n: 'cebolla' }; sin cantidad, q vacío.
+export function separarCantidadCompra(t) {
+  const textoLinea = texto(t);
+  let [q, resto] = partirCantidad(textoLinea);
+  if (!q) return { q: '', n: textoLinea };
+  const uni = resto.match(/^\s*(kg|kilos?|g|gr|l|litros?|ml|cl|uds?|unidades?|cajas?|bandejas?|bolsas?|paquetes?|piezas?|docenas?|botellas?|latas?|botes?|sacos?|cubos?|estuches?|garrafas?|tarros?)\b/i);
+  if (uni) {
+    q = `${q} ${uni[1].toLowerCase()}`;
+    resto = resto.slice(uni[0].length);
+  }
+  const n = resto.replace(/^\s*(de\s+)?/i, '').trim();
+  return n ? { q, n } : { q: '', n: textoLinea };
+}
+
+// Ficha de proveedor que corresponde a un nombre escrito («Makro»,
+// «frutas paco»…), con el mismo criterio que la clásica.
+export function buscarProveedorNombre(nombre, proveedores = []) {
+  const n = norm(nombre);
+  if (!n) return null;
+  const ps = arr(proveedores).filter(d => d && texto(d.title));
+  const palabras = t => norm(t).split(' ').filter(w => w.length >= 4);
+  return ps.find(d => norm(d.title) === n)
+    || ps.find(d => { const t = norm(d.title); return n.length >= 3 && (t.includes(n) || n.includes(t)); })
+    || ps.find(d => {
+      const a = palabras(d.title), b = palabras(n);
+      return a.length && b.length && a.some(w => b.includes(w));
+    })
+    || null;
+}
+
+// En la clásica, lo que viene de la foto se apunta como «cantidad producto
+// · Proveedor». Si el sufijo tras el último « · » es un proveedor con
+// ficha, se separa para poder agrupar el pedido; si no, el texto queda
+// tal cual (puede ser una nota) y el proveedor se elige a mano.
+export function proveedorEnTextoCompra(t, proveedores = []) {
+  const textoLinea = texto(t);
+  const i = textoLinea.lastIndexOf(' · ');
+  if (i > 0) {
+    const sufijo = textoLinea.slice(i + 3).trim();
+    const prov = buscarProveedorNombre(sufijo, proveedores);
+    if (prov) return { texto: textoLinea.slice(0, i).trim(), prov, provNombre: texto(prov.title) };
+  }
+  return { texto: textoLinea, prov: null, provNombre: '' };
+}
+
+// Líneas pendientes listas para revisar antes de pasarlas a pedidos.
+// Las ya tachadas (hecho) no entran: ya se compraron o ya pasaron a pedido.
+export function lineasCompraParaPedidos(items, proveedores = []) {
+  return prepararCompra(items)
+    .filter(it => !it.hecho)
+    .map(it => {
+      const { texto: sinProv, prov, provNombre } = proveedorEnTextoCompra(it.t, proveedores);
+      const { q, n } = separarCantidadCompra(sinProv);
+      return {
+        compraId: it.id, t: sinProv, c: it.c,
+        centro: CENTROS_COMPRA.some(x => x.id === it.c) ? it.c : '',
+        provId: prov ? texto(prov.id) : '', provNombre,
+        q, n, nota: '', on: true,
+      };
+    });
+}
+
+// Agrupa líneas revisadas en un pedido por hotel y proveedor, con la forma
+// que ya usa «Pedido desde foto» (grupos con prov/lineas/entrega/savedId).
+// Cada línea conserva su compraId para tacharla al guardar el pedido.
+export function agruparLineasCompraPedidos(lineas, proveedores = [], centroDefecto = 'guadiana') {
+  const grupos = new Map();
+  for (const l of arr(lineas).filter(x => x && x.on !== false && (texto(x.q) || texto(x.n)))) {
+    const prov = arr(proveedores).find(d => texto(d.id) === texto(l.provId))
+      || buscarProveedorNombre(l.provNombre, proveedores);
+    const centro = CENTROS_COMPRA.some(x => x.id === l.centro) ? l.centro : centroDefecto;
+    const clave = `${centro}|${prov ? texto(prov.id) : l.provNombre ? '?' + norm(l.provNombre) : ''}`;
+    if (!grupos.has(clave)) {
+      grupos.set(clave, {
+        prov: prov || null,
+        nombre: prov ? texto(prov.title) : texto(l.provNombre),
+        centro,
+        lineas: [],
+        entrega: prov ? proximaEntrega(prov.dias) : '',
+        savedId: null,
+        via: '',
+      });
+    }
+    grupos.get(clave).lineas.push({
+      q: texto(l.q), n: texto(l.n), nota: texto(l.nota), on: true,
+      ...(l.compraId ? { compraId: texto(l.compraId) } : {}),
+    });
+  }
+  const orden = g => (g.prov ? 0 : g.nombre ? 1 : 2);
+  return [...grupos.values()].sort((a, b) =>
+    a.centro.localeCompare(b.centro) || orden(a) - orden(b)
+    || String(a.nombre).localeCompare(String(b.nombre), 'es'));
+}
+
+// Texto que se apunta en la lista desde una línea leída de la foto, igual
+// que la clásica: «cantidad producto · notas · Proveedor» (máx. 200).
+export function textoCompraDesdeFoto(linea, provNombre = '') {
+  const t = [texto(linea?.q), texto(linea?.n)].filter(Boolean).join(' ')
+    + (texto(linea?.notas) ? ` · ${texto(linea.notas)}` : '');
+  return (t + (texto(provNombre) ? ` · ${texto(provNombre)}` : '')).slice(0, 200);
+}
+
+export const okPorDefectoFotoCompra = (l, modo) =>
+  !l.marcada && !l.rep && (modo === 'pedidos' || !l.ya);
+
+// Líneas leídas de una hoja (respuesta del lector /compra) listas para
+// revisar: nada se guarda hasta que Jose confirma. Marca dudosas (?),
+// ya marcadas en la hoja, repetidas entre hojas y ya presentes en la lista.
+export function lineasFotoCompra(respuesta, { hoja = 1, existentes = [], previas = [], proveedores = [] } = {}) {
+  const yaHay = new Set(prepararCompra(existentes).filter(it => !it.hecho).map(it => norm(it.t)));
+  const clave = l => norm(l.n) + '|' + norm(l.prov);
+  const antes = new Set(arr(previas).map(clave));
+  const salida = [];
+  for (const l of arr(respuesta?.lineas)) {
+    const provLeido = texto(l?.proveedor);
+    const prov = buscarProveedorNombre(provLeido, proveedores);
+    const provNombre = prov ? texto(prov.title) : provLeido;
+    const t = [texto(l?.cantidad), texto(l?.producto)].filter(Boolean).join(' ')
+      + (texto(l?.notas) ? ` · ${texto(l.notas)}` : '');
+    const conProv = t + (provNombre ? ` · ${provNombre}` : '');
+    const x = {
+      t, t0: t, q: texto(l?.cantidad), n: texto(l?.producto),
+      prov: provNombre, notas: texto(l?.notas),
+      ok: false, duda: /\(\?\)/.test(t),
+      ya: yaHay.has(norm(t)) || yaHay.has(norm(conProv)) || yaHay.has(norm(l?.producto)),
+      marcada: Boolean(l?.marcada), hoja,
+    };
+    x.rep = antes.has(clave(x));
+    antes.add(clave(x));
+    salida.push(x);
+  }
+  return salida;
+}

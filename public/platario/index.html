@@ -1,7 +1,7 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Biblioteca Platario</title><link rel="icon" href="icon-192.png"><link rel="stylesheet" href="estilos.css"></head>
-<body><header><div><small>PLATOS · RECETAS · IDEAS · DOCUMENTOS · PEDIDOS</small><h1>Biblioteca Platario</h1></div><button id="sesion">Entrar en Biblioteca</button></header>
+<body><header><div><small>PLATOS · RECETAS · IDEAS · DOCUMENTOS · PEDIDOS · COMPRA</small><h1>Biblioteca Platario</h1></div><button id="sesion">Entrar en Biblioteca</button></header>
 <nav id="tabs"></nav><main>
-<section class="herramientas"><input id="buscar" type="search" placeholder="Buscar plato, receta, idea, documento o pedido…">
+<section class="herramientas"><input id="buscar" type="search" placeholder="Buscar plato, receta, idea, documento, pedido o compra…">
 <select id="centro"><option value="todos">Ambos centros</option><option value="guadiana">Hotel Guadiana</option><option value="hotel2">Hotel Cumbria</option></select>
 <button id="anadirIdea" class="primario">Añadir idea</button>
 <button id="nuevoProveedor">Nuevo proveedor</button>
@@ -87,12 +87,41 @@
 </form></dialog>
 
 <dialog id="hojaDialogo"><form method="dialog" id="hojaForm">
-<h2>Pedido desde foto de la hoja de compra</h2>
+<h2 id="hojaTitulo">Pedido desde foto de la hoja de compra</h2>
 <p class="meta">La foto la lee el lector de Biblioteca (cuenta en tu límite diario de IA). Revisa proveedor, cantidades y centro antes de enviar: no se guarda nada hasta que pulses en cada pedido.</p>
 <label>Foto de la hoja<input id="hojaFoto" type="file" accept="image/*"></label>
 <label>Centro<select id="hojaCentro"></select></label>
 <p id="hojaEstado" role="status"></p>
 <div id="hojaGrupos"></div>
 <div class="fila"><button value="cancelar" formnovalidate>Cerrar</button></div>
+</form></dialog>
+
+<dialog id="compraPedidosDialogo"><form method="dialog" id="compraPedidosForm">
+<h2>Pasar la lista a pedidos</h2>
+<p class="meta">Revisa cada línea: proveedor y hotel. Se prepara un pedido por hotel y proveedor; al guardarlo o enviarlo, sus líneas se tachan en la lista (como compradas) y no se vuelven a pasar. Nada se guarda todavía.</p>
+<p id="compraPedidosEstado" role="status"></p>
+<div id="compraPedidosLineas"></div>
+<div class="fila filaWrap">
+<button value="cancelar" formnovalidate>Cerrar</button>
+<button type="button" class="primario" id="compraPedidosPreparar">Preparar pedidos</button>
+</div>
+</form></dialog>
+
+<dialog id="fotoCompraDialogo"><form method="dialog" id="fotoCompraForm">
+<h2>Hoja de la compra desde foto</h2>
+<p class="meta">La foto la lee el lector de Biblioteca (cuenta en tu límite diario de IA). Revisa lo leído antes de guardarlo: no se guarda nada hasta que pulses el botón de abajo. En amarillo, lo que no se leía bien.</p>
+<label>Foto(s) de la hoja escrita a mano<input id="fotoCompraFile" type="file" accept="image/*" multiple></label>
+<div class="fila filaWrap" style="justify-content:flex-start" id="fotoCompraModo">
+<button type="button" data-modo-foto="lista">A la lista de la compra</button>
+<button type="button" data-modo-foto="pedidos">Pedidos por proveedor</button>
+</div>
+<label>Centro<select id="fotoCompraCentro"></select></label>
+<p id="fotoCompraEstado" role="status"></p>
+<div id="fotoCompraLineas"></div>
+<label class="boton" id="fotoCompraMas">Añadir otra hoja (foto)<input id="fotoCompraMasFile" type="file" accept="image/*" multiple hidden></label>
+<div class="fila filaWrap">
+<button value="cancelar" formnovalidate>Cerrar</button>
+<button type="button" class="primario" id="fotoCompraGuardar" disabled>Añadir a la lista</button>
+</div>
 </form></dialog>
 <script type="module" src="app.js"></script></body></html>

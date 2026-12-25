@@ -312,3 +312,138 @@ test('permisos: lectura no edita y cocina ve solo su hotel', () => {
   assert.equal(centroPermitidoPermiso(permisoDesdeDoc({ rol: 'admin', centros: ['hotel2'] }), 'guadiana'), true);
   assert.equal(puedeEditarPermiso(permisoDesdeDoc({})), true);
 });
+
+import {
+  CENTROS_COMPRA, textoListaCompraWa, prepararCompra, compraVisibleCentro,
+  separarCantidadCompra, proveedorEnTextoCompra, lineasCompraParaPedidos,
+  agruparLineasCompraPedidos, textoCompraDesdeFoto, lineasFotoCompra,
+  okPorDefectoFotoCompra,
+} from '../../public/platario/logic.js';
+
+const PROVS_COMPRA = [
+  { id: 'p-aldo', title: 'Aldo', dias: ['L', 'X'], productos: [{ n: 'Cebolla blanca', f: 'saco 10 kg', p: '8,00 €' }] },
+  { id: 'p-makro', title: 'Makro', dias: ['V'], productos: [] },
+];
+
+test('lista de la compra: texto WhatsApp por hotel, como la clásica', () => {
+  const txt = textoListaCompraWa([
+    { t: '2 kg de cebolla', c: 'guadiana' },
+    { t: '1 caja de leche', c: 'hotel2' },
+    { t: 'Servilletas', c: 'ambos' },
+    { t: 'Sin centro', c: '' },
+  ], CENTROS_COMPRA);
+  assert.equal(txt, [
+    'Lista de la compra:', '',
+    '🏨 *HOTEL GUADIANA*', '- 2 kg de cebolla', '',
+    '🏨 *HOTEL CUMBRIA*', '- 1 caja de leche', '',
+    '🏨 *AMBOS CENTROS*', '- Servilletas', '',
+    '🏨 *SIN CENTRO ASIGNADO*', '- Sin centro',
+  ].join('\n'));
+  assert.equal(textoListaCompraWa([], CENTROS_COMPRA), 'Lista de la compra:');
+});
+
+test('lista de la compra: formato de la clásica y filtro por hotel', () => {
+  // Documentos tal como los escribe la clásica (addDoc en compra).
+  const items = prepararCompra([
+    { id: 'b', t: 'Huevos', c: 'hotel2', hecho: false, por: 'cocina@cumbria.es', createdAt: '2026-12-26T08:00:00Z' },
+    { id: 'a', t: '2 kg de cebolla · Aldo', c: 'guadiana', hecho: false, por: 'jose@guadiana.es', createdAt: '2026-12-26T07:00:00Z' },
+    { id: 'c', t: 'Pan', c: 'ambos', hecho: true, por: '', createdAt: '2026-12-26T06:00:00Z', hechoAt: '2026-12-26T09:00:00Z' },
+    { id: 'd', t: '', c: 'guadiana', hecho: false },
+  ]);
+  assert.deepEqual(items.map(x => x.id), ['c', 'a', 'b']);
+  assert.equal(compraVisibleCentro(items[1], 'guadiana'), true);
+  assert.equal(compraVisibleCentro(items[1], 'hotel2'), false);
+  assert.equal(compraVisibleCentro(items[0], 'hotel2'), true); // ambos se ve en los dos
+  assert.equal(compraVisibleCentro(items[2], 'todos'), true);
+});
+
+test('lista a pedidos: proveedor del sufijo, cantidad y tachadas fuera', () => {
+  assert.deepEqual(separarCantidadCompra('2 kg de cebolla'), { q: '2 kg', n: 'cebolla' });
+  assert.deepEqual(separarCantidadCompra('Servilletas'), { q: '', n: 'Servilletas' });
+  assert.equal(proveedorEnTextoCompra('2 kg de cebolla · Aldo', PROVS_COMPRA).prov.id, 'p-aldo');
+  assert.equal(proveedorEnTextoCompra('2 kg de cebolla · para el menú', PROVS_COMPRA).prov, null);
+  const lineas = lineasCompraParaPedidos([
+    { id: '1', t: '2 kg de cebolla · Aldo', c: 'guadiana', hecho: false, createdAt: '2026-12-26T07:00:00Z' },
+    { id: '2', t: '1 caja de leche · Makro', c: 'hotel2', hecho: false, createdAt: '2026-12-26T07:01:00Z' },
+    { id: '3', t: 'Pan · Aldo', c: 'guadiana', hecho: true, createdAt: '2026-12-26T07:02:00Z' },
+    { id: '4', t: 'Servilletas', c: 'ambos', hecho: false, createdAt: '2026-12-26T07:03:00Z' },
+  ], PROVS_COMPRA);
+  assert.deepEqual(lineas.map(l => l.compraId), ['1', '2', '4']); // la tachada no se reconvierte
+  assert.equal(lineas[0].provId, 'p-aldo');
+  assert.deepEqual([lineas[0].q, lineas[0].n], ['2 kg', 'cebolla']);
+  assert.equal(lineas[2].centro, ''); // ambos: el hotel se elige al revisar
+  lineas[2].centro = 'hotel2';
+  const grupos = agruparLineasCompraPedidos(lineas, PROVS_COMPRA);
+  assert.equal(grupos.length, 3);
+  const gua = grupos.find(g => g.centro === 'guadiana');
+  assert.equal(gua.prov.title, 'Aldo');
+  assert.equal(gua.lineas[0].compraId, '1'); // para tacharla al guardar el pedido
+  assert.ok(grupos.every(g => g.savedId === null && g.via === ''));
+});
+
+test('foto de hoja a lista: revisión con marcada, repetida y ya en lista', () => {
+  const existentes = [{ id: 'x', t: '2 kg cebolla · Aldo', c: 'guadiana', hecho: false }];
+  const lineas = lineasFotoCompra({
+    centro: 'guadiana',
+    lineas: [
+      { producto: 'cebolla', cantidad: '2 kg', proveedor: 'aldo', notas: '', marcada: false },
+      { producto: 'huevos (?)', cantidad: '3 docenas', proveedor: '', notas: 'grandes', marcada: false },
+      { producto: 'leche', cantidad: '1 caja', proveedor: 'Makro', notas: '', marcada: true },
+    ],
+  }, { hoja: 1, existentes, proveedores: PROVS_COMPRA });
+  assert.equal(lineas[0].ya, true);
+  assert.equal(lineas[0].prov, 'Aldo'); // nombre de la ficha, no el leído
+  assert.equal(lineas[1].duda, true);
+  assert.equal(okPorDefectoFotoCompra(lineas[0], 'lista'), false); // ya está: no duplicar
+  assert.equal(okPorDefectoFotoCompra(lineas[0], 'pedidos'), true);
+  assert.equal(okPorDefectoFotoCompra(lineas[2], 'pedidos'), false); // marcada en la hoja
+  const segunda = lineasFotoCompra(
+    { lineas: [{ producto: 'cebolla', cantidad: '1 kg', proveedor: 'Aldo' }] },
+    { hoja: 2, existentes, previas: lineas, proveedores: PROVS_COMPRA },
+  );
+  assert.equal(segunda[0].rep, true);
+  assert.equal(textoCompraDesdeFoto(lineas[1], ''), '3 docenas huevos (?) · grandes');
+  assert.equal(textoCompraDesdeFoto(lineas[0], 'Aldo'), '2 kg cebolla · Aldo');
+});
+
+test('cantidad con letras: «1 caja» se guarda tal cual y el total no se rompe', () => {
+  // Jose, 26-12-2026: en la ficha del pedido solo salían números y no
+  // podía poner «1 caja» de huevos. La cantidad es texto libre (q) en el
+  // mismo formato de siempre; el estimado saca el número si puede.
+  const d = datosPedido(
+    [
+      { n: 'Huevos', f: 'caja', p: '12,50 €' },
+      { n: 'Pan mini burger', f: 'caja', p: '' },
+      { n: 'Soja', f: 'botella', p: '3,00 €' },
+      { n: 'Queso', f: 'kg', p: '10,00 €/kg' },
+      { n: 'Hielo', f: 'bolsa', p: '2 €' },
+    ],
+    ['1 caja', '14 cajas', '6 botellas', '2,5 kg', 3],
+    '',
+  );
+  assert.deepEqual(d.lineas.map(l => l.q), ['1 caja', '14 cajas', '6 botellas', '2,5 kg', '3']);
+  assert.equal(d.lineas[0].imp, 12.5);
+  assert.equal(d.lineas[1].imp, null); // sin precio: no se inventa importe
+  assert.equal(d.lineas[2].imp, 18);
+  assert.equal(d.lineas[3].imp, 25);
+  assert.equal(d.lineas[4].imp, 6); // cantidad guardada como número sigue valiendo
+  assert.equal(d.total, 61.5);
+  assert.equal(d.sinPrecio, 1);
+  const txt = textoPedido({ centroNombre: 'Hotel Guadiana', lineas: d.lineas, extra: [] });
+  assert.match(txt, /- 1 caja · Huevos/);
+  // Lista de la compra → pedidos y recepción entienden la unidad en letras.
+  assert.deepEqual(separarCantidadCompra('1 caja de huevos'), { q: '1 caja', n: 'huevos' });
+  assert.deepEqual(separarCantidadCompra('6 botellas de soja'), { q: '6 botellas', n: 'soja' });
+  assert.equal(estadoLineaRecepcion('1 caja', '1 caja'), 'ok');
+  assert.equal(estadoLineaRecepcion('6 botellas', '5 botellas'), 'falta');
+});
+
+test('cantidad con letras: ningún campo de cantidad fuerza teclado numérico', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const app = await readFile(new URL('../../public/platario/app.js', import.meta.url), 'utf8');
+  // El único inputmode decimal que queda es el importe apuntado (€).
+  assert.ok(!/data-i=.*inputmode="decimal"/.test(app), 'cantidad del pedido sin teclado decimal');
+  assert.ok(!/data-recibida=.*inputmode="decimal"/.test(app), 'recibido sin teclado decimal');
+  assert.ok(!/data-q .*inputmode="decimal"/.test(app), 'cantidad de foto/lista sin teclado decimal');
+  assert.match(app, /data-i="\$\{i\}" type="text" inputmode="text" placeholder="Ej\. 1 caja"/);
+});
