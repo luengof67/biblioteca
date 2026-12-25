@@ -158,8 +158,14 @@ cocinas; retirarla es el último paso.
 
 ### Qué probar en real
 
-1. Instalar encima la prueba actualizada y entrar con la cuenta de
-   Biblioteca.
+1. Instalar la prueba y entrar con la cuenta de Biblioteca. Ojo: las
+   compilaciones de prueba anteriores a la firma estable (secret
+   `DEBUG_KEYSTORE_B64` renovado el 2026-12-25) firmaban cada una con
+   una clave distinta, así que Android decía «Aplicación no instalada»
+   al instalar encima. Hay que desinstalar solo «Biblioteca Platario
+   (prueba)» una vez (no la definitiva) e instalar la nueva; desde
+   entonces las siguientes se instalan encima, con `versionCode`
+   creciente (1000 + nº de compilación).
 2. Editar un proveedor (p. ej. «antonio megias»): cambiar un precio y
    ver precio anterior/alerta; comprobar en Serviciario que la ficha se
    ve igual.
