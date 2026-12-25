@@ -1,0 +1,91 @@
+name: Biblioteca Platario ficha proveedor (prueba)
+
+# Prueba: ficha de proveedor completa en el detalle de Documentos.
+# Solo rama de prueba y prerelease: no toca la web ni la definitiva.
+on:
+  push:
+    branches: [prueba/ficha-proveedor]
+    paths:
+      - 'fusion/**'
+      - 'public/platario/**'
+      - '.github/workflows/biblioteca-platario-ficha-proveedor-prueba.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: fusion } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm test
+      - run: node --check ../public/platario/app.js && node --check ../public/platario/logic.js
+      - name: Datos incluidos completos
+        run: |
+          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('../public/platario/platario.json','utf8'));const d=JSON.parse(fs.readFileSync('../public/platario/datos-espacios.json','utf8'));if(p.length!==336)throw new Error('Platario: '+p.length);if(d.ideas.length<1||d.documents.length<1||d.dishes.length<1||d.links.length<1)throw new Error('Datos de espacios incompletos');console.log('Platario',p.length,'Ideario',d.ideas.length,'Mis fichas',d.documents.length,d.dishes.length,d.links.length)"
+
+  android:
+    needs: checks
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: fusion } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: fusion/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - name: Clave de firma
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          mkdir -p ~/.android
+          if [ -n "$DEBUG_KEYSTORE_B64" ]; then echo "$DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore;
+          else keytool -genkeypair -v -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"; fi
+      - run: npx cap add android && npx cap sync android && chmod +x android/gradlew
+      - uses: gradle/actions/setup-gradle@v4
+      - run: |
+          sed -i 's/networkTimeout=[0-9]*/networkTimeout=120000/' android/gradle/wrapper/gradle-wrapper.properties
+          cd android
+          for i in 1 2 3; do ./gradlew assembleDebug && exit 0; sleep 20; done; exit 1
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk Biblioteca-Platario-ficha-proveedor-prueba.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: biblioteca-platario-ficha-proveedor-android, path: fusion/Biblioteca-Platario-ficha-proveedor-prueba.apk, retention-days: 7 }
+
+  windows:
+    needs: checks
+    runs-on: windows-latest
+    defaults: { run: { working-directory: fusion/windows } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: fusion/windows/package-lock.json }
+      - name: Copiar la web dentro del instalador
+        shell: bash
+        run: rm -rf www && cp -r ../../public/platario www && rm -f www/package.json
+      - run: npm ci
+      - run: npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: biblioteca-platario-ficha-proveedor-windows
+          path: |
+            fusion/windows/dist/Biblioteca-Platario-ficha-proveedor-prueba-instalador.exe
+            fusion/windows/dist/Biblioteca-Platario-ficha-proveedor-prueba-portable.exe
+          retention-days: 7
+
+  publicar:
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: descargas }
+      - name: Release fija de descargas
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view biblioteca-platario-ficha-proveedor-prueba --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create biblioteca-platario-ficha-proveedor-prueba --repo "$GITHUB_REPOSITORY" --target prueba/ficha-proveedor --title "Biblioteca Platario ficha proveedor (prueba)" --prerelease --notes "Prueba: la ficha de proveedor se abre completa en Documentos (contacto, teléfono, reparto, productos). Se instala al lado de la definitiva."
+          gh release upload biblioteca-platario-ficha-proveedor-prueba descargas/biblioteca-platario-ficha-proveedor-android/Biblioteca-Platario-ficha-proveedor-prueba.apk descargas/biblioteca-platario-ficha-proveedor-windows/Biblioteca-Platario-ficha-proveedor-prueba-instalador.exe descargas/biblioteca-platario-ficha-proveedor-windows/Biblioteca-Platario-ficha-proveedor-prueba-portable.exe --repo "$GITHUB_REPOSITORY" --clobber

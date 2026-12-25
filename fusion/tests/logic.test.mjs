@@ -94,3 +94,79 @@ test('ideas y duplicados sincronizados: id estable y campos Firestore', () => {
     n: { integerValue: '2' },
   });
 });
+
+import { fichaProveedor, esProveedor } from '../../public/platario/logic.js';
+
+test('ficha de proveedor completa: se prepara todo lo que guarda la clásica', () => {
+  const f = fichaProveedor({
+    title: 'antonio megias', cat: 'proveedores', centro: 'guadiana',
+    contact: 'Antonio', phone: '600 123 456', email: 'pedidos@example.com',
+    dias: ['L', 'X', 'V'], horaLimite: '18:00', minimo: '50 €',
+    productos: [
+      { n: 'Gambón L2', f: 'caja 2 kg', p: '24,50 €', fecha: '2026-12-20', pa: '23,00 €' },
+      { n: 'Aguacate', f: '', p: '', fecha: '' },
+    ],
+    archivos: [{ sec: 'precios', name: 'tarifa.pdf', path: 'archivos/tarifa.pdf' }],
+  });
+  assert.equal(f.contacto, 'Antonio');
+  assert.equal(f.telefono, '600 123 456');
+  assert.equal(f.email, 'pedidos@example.com');
+  assert.equal(f.dias, 'lunes, miércoles, viernes');
+  assert.equal(f.horaLimite, '18:00');
+  assert.equal(f.minimo, '50 €');
+  assert.equal(f.centro, 'Hotel Guadiana');
+  assert.deepEqual(f.productos[0], {
+    n: 'Gambón L2', f: 'caja 2 kg', p: '24,50 €', fecha: '20/12/26', antes: '23,00 €', alerta: '',
+  });
+  assert.equal(f.archivos[0].apartado, 'Precios · tarifas');
+  assert.equal(f.resumen, 'Antonio · 600 123 456 · 2 productos');
+});
+
+test('ficha de proveedor vacía: estructura sin inventar datos', () => {
+  const f = fichaProveedor({ title: 'antonio megias', cat: 'proveedores' });
+  assert.equal(f.contacto, '');
+  assert.equal(f.telefono, '');
+  assert.equal(f.dias, '');
+  assert.equal(f.centro, '');
+  assert.deepEqual(f.productos, []);
+  assert.deepEqual(f.archivos, []);
+  assert.equal(f.resumen, '');
+});
+
+test('centros y días del proveedor; lo que no es proveedor no lleva ficha', () => {
+  assert.equal(fichaProveedor({ cat: 'proveedores', centro: 'hotel2' }).centro, 'Hotel Cumbria');
+  assert.equal(fichaProveedor({ cat: 'proveedores', centro: 'ambos' }).centro, 'Ambos centros');
+  assert.equal(fichaProveedor({ cat: 'proveedores', dias: ['D', 'fiesta'] }).dias, 'domingo, fiesta');
+  assert.equal(esProveedor({ cat: 'recetas' }), false);
+  assert.equal(fichaProveedor({ cat: 'recetas', title: 'Sopa' }), null);
+  assert.equal(fichaProveedor(null), null);
+});
+
+test('los campos de proveedor llegan enteros desde Firestore REST', () => {
+  const d = docFirestore({
+    name: 'x/documentos/prov1',
+    fields: {
+      title: { stringValue: 'antonio megias' },
+      cat: { stringValue: 'proveedores' },
+      phone: { stringValue: '600123456' },
+      dias: { arrayValue: { values: [{ stringValue: 'M' }, { stringValue: 'J' }] } },
+      productos: {
+        arrayValue: {
+          values: [{
+            mapValue: {
+              fields: {
+                n: { stringValue: 'Merluza' }, f: { stringValue: 'pieza' },
+                p: { stringValue: '18 €' }, fecha: { stringValue: '2026-12-01' },
+              },
+            },
+          }],
+        },
+      },
+    },
+  });
+  const f = fichaProveedor(d);
+  assert.equal(f.telefono, '600123456');
+  assert.equal(f.dias, 'martes, jueves');
+  assert.equal(f.productos[0].n, 'Merluza');
+  assert.equal(f.productos[0].fecha, '01/12/26');
+});

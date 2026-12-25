@@ -159,3 +159,61 @@ export function valorAFirestore(v) {
 export const camposFirestore = obj => Object.fromEntries(
   Object.entries(obj).filter(([, v]) => v !== undefined).map(([k, v]) => [k, valorAFirestore(v)]),
 );
+
+// Ficha de proveedor: la Biblioteca clásica guarda contact, phone, email,
+// horaLimite, minimo, dias[], productos[{n,f,p,fecha}] y archivos[] en el
+// mismo documento (cat "proveedores"), y Serviciario lee eso mismo para
+// pedidos. Aquí solo se prepara para pintarla en el detalle de Platario:
+// no se cambia ningún formato ni se inventa ningún dato; lo que la ficha
+// no tenga sale como "Sin dato".
+export const esProveedor = x => (x?.cat || x?.category) === 'proveedores';
+
+const DIAS_LARGO = { L: 'lunes', M: 'martes', X: 'miércoles', J: 'jueves', V: 'viernes', S: 'sábado', D: 'domingo' };
+const CENTROS_PROVEEDOR = { guadiana: 'Hotel Guadiana', hotel2: 'Hotel Cumbria', ambos: 'Ambos centros' };
+const APARTADOS_PROVEEDOR = { precios: 'Precios · tarifas', catalogos: 'Catálogos' };
+const texto = v => String(v ?? '').trim();
+const fechaCorta = iso => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(texto(iso));
+  return m ? `${m[3]}/${m[2]}/${m[1].slice(2)}` : texto(iso);
+};
+
+export function fichaProveedor(x) {
+  if (!esProveedor(x)) return null;
+  const dias = arr(x.dias).map(d => DIAS_LARGO[texto(d)] || texto(d)).filter(Boolean);
+  const productos = arr(x.productos)
+    .filter(p => p && typeof p === 'object')
+    .map(p => ({
+      n: texto(p.n),
+      f: texto(p.f),
+      p: texto(p.p),
+      fecha: fechaCorta(p.fecha),
+      antes: texto(p.pa),
+      alerta: p.alerta && p.alerta.pct !== undefined && p.alerta.pct !== null
+        ? `${Number(p.alerta.pct) > 0 ? '+' : ''}${p.alerta.pct} %` : '',
+    }));
+  const archivos = arr(x.archivos)
+    .filter(a => a && typeof a === 'object')
+    .map(a => ({
+      nombre: texto(a.name || a.nombre) || 'Archivo sin nombre',
+      apartado: APARTADOS_PROVEEDOR[texto(a.sec)] || texto(a.sec) || 'Archivo',
+      ruta: texto(a.path || a.filePath),
+    }));
+  const centro = CENTROS_PROVEEDOR[texto(x.centro)] || texto(x.centro);
+  const ficha = {
+    contacto: texto(x.contact),
+    telefono: texto(x.phone),
+    email: texto(x.email),
+    dias: dias.join(', '),
+    horaLimite: texto(x.horaLimite),
+    minimo: texto(x.minimo),
+    centro,
+    productos,
+    archivos,
+  };
+  ficha.resumen = [
+    ficha.contacto,
+    ficha.telefono,
+    productos.length ? `${productos.length} producto${productos.length === 1 ? '' : 's'}` : '',
+  ].filter(Boolean).join(' · ');
+  return ficha;
+}

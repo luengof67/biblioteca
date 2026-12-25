@@ -10,3 +10,19 @@
 #visorCuerpo{overflow:auto;height:calc(92vh - 150px);background:#e8eeee;border-radius:10px;text-align:center;padding:6px}
 #visorCanvas{background:white;box-shadow:0 2px 10px #0002;max-width:none}
 button:disabled{opacity:.45;cursor:default}
+
+/* Ficha de proveedor en el detalle */
+.provFicha{display:grid;gap:0;border:1px solid #d7e2e4;border-radius:12px;overflow:hidden;margin:12px 0}
+.provFila{display:grid;grid-template-columns:190px 1fr;gap:10px;padding:9px 12px;background:white}
+.provFila:nth-child(even){background:#f0f5f4}
+.provFila span{color:#526b73;font-size:13px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;padding-top:2px}
+.provFila b{font-weight:600;overflow-wrap:anywhere}
+.provFila i{color:#8aa0a7;font-weight:400}
+.provFila a{color:#0f766e}
+.provTabla{overflow-x:auto}
+.provTabla table{border-collapse:collapse;width:100%;background:white}
+.provTabla th,.provTabla td{border-bottom:1px solid #e2eaec;padding:8px;text-align:left;vertical-align:top}
+.provTabla th{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#526b73}
+.provTabla small{color:#8aa0a7;letter-spacing:0}
+.provAlerta{color:#b45309;font-weight:700;white-space:nowrap}
+@media(max-width:650px){.provFila{grid-template-columns:1fr;gap:2px}}

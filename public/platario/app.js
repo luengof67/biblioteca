@@ -4,6 +4,7 @@ import {
   unirSinDuplicar, sesionDesdeLogin, sesionDesdeRenovacion, tokenVigente,
   rutaPdfMisFichas, esRutaPdf, claveRegistro,
   CAT_IDEA, CAT_DUPLICADO, esDocPlatario, idDocumentoPlatario, camposFirestore,
+  fichaProveedor,
 } from './logic.js';
 
 const $ = s => document.querySelector(s);
@@ -74,6 +75,7 @@ function coincide(x) {
 }
 
 function tarjeta(x) {
+  const prov = fichaProveedor(x);
   const tags = [
     x.familia, x.type, x.cat, x.category, x.seccion, x.epoca, x.coste,
     x.estado === 'sugerida' ? 'Por revisar' : x.estado,
@@ -84,7 +86,7 @@ function tarjeta(x) {
   return `<button class="tarjeta" data-id="${esc(x.fuente + '|' + x.id)}">
     <span class="fuente">${esc(x.fuente)}</span>
     <h2>${esc(titulo(x))}</h2>
-    <div class="meta">${esc(x.toque || x.desc || x.descripcion || x.description || x.autor || x.fileName || x.assetFile || x.url || x.link || '')}</div>
+    <div class="meta">${esc(prov?.resumen || x.toque || x.desc || x.descripcion || x.description || x.autor || x.fileName || x.assetFile || x.url || x.link || '')}</div>
     <div class="etiquetas">${tags.map(t => `<span>${esc(t)}</span>`).join('')}</div>
   </button>`;
 }
@@ -350,6 +352,50 @@ $('#visorMenos').onclick = async () => {
   if (pdfActual) { pdfActual.escala = Math.max(.5, pdfActual.escala / 1.25); await pintarPaginaPdf(); }
 };
 
+// Detalle de proveedor: pinta los campos que ya guarda la ficha clásica
+// (contacto, teléfono, email, reparto, hora límite, mínimo, centro,
+// productos y archivos). Solo lectura: no se guarda ni se cambia nada,
+// así Serviciario sigue leyendo el mismo formato para pedidos.
+function detalleProveedor(x) {
+  const prov = fichaProveedor(x);
+  if (!prov) return '';
+  const fila = (etiqueta, valorHtml) =>
+    `<div class="provFila"><span>${etiqueta}</span><b>${valorHtml || '<i>Sin dato</i>'}</b></div>`;
+  const telHref = prov.telefono.replace(/[^+\d]/g, '');
+  const digitos = prov.telefono.replace(/\D/g, '');
+  const waNumero = /^[67]\d{8}$/.test(digitos) ? '34' + digitos
+    : /^34[67]\d{8}$/.test(digitos) ? digitos
+      : /^\+/.test(prov.telefono) && digitos.length >= 10 ? digitos
+        : /^00\d{10,}$/.test(digitos) ? digitos.slice(2) : '';
+  const productos = prov.productos.length
+    ? `<div class="provTabla"><table><thead><tr><th>Producto</th><th>Formato</th><th>Precio</th><th>Actualizado</th></tr></thead>
+       <tbody>${prov.productos.map(p => `<tr>
+         <td>${esc(p.n || 'Sin nombre')}${p.alerta ? ` <span class="provAlerta">⚠ ${esc(p.alerta)}</span>` : ''}</td>
+         <td>${esc(p.f || '—')}</td>
+         <td>${esc(p.p || '—')}${p.antes ? `<br><small>antes ${esc(p.antes)}</small>` : ''}</td>
+         <td>${esc(p.fecha || '—')}</td></tr>`).join('')}</tbody></table></div>`
+    : '<p class="meta">Sin productos en la ficha.</p>';
+  const archivos = prov.archivos.length
+    ? `<h3>Archivos (${prov.archivos.length})</h3><ul>${prov.archivos.map(a =>
+      `<li>${esc(a.apartado)} · ${esc(a.nombre)}${a.ruta && esRutaPdf(a.ruta)
+        ? ` <button data-pdf="${esc(a.ruta)}">Abrir PDF</button>` : ''}</li>`).join('')}</ul>`
+    : '';
+  return `<section class="provFicha">
+    ${fila('Persona de contacto', esc(prov.contacto))}
+    ${fila('Teléfono', prov.telefono
+      ? `<a href="tel:${esc(telHref)}">${esc(prov.telefono)}</a>${waNumero
+        ? ` · <a href="https://wa.me/${esc(waNumero)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}` : '')}
+    ${fila('Correo para pedidos', prov.email
+      ? `<a href="mailto:${esc(prov.email)}">${esc(prov.email)}</a>` : '')}
+    ${fila('Días de reparto', esc(prov.dias))}
+    ${fila('Hora límite de pedido', esc(prov.horaLimite))}
+    ${fila('Pedido mínimo', esc(prov.minimo))}
+    ${fila('Centro', esc(prov.centro))}
+  </section>
+  <h3>Productos que se le compran${prov.productos.length ? ` (${prov.productos.length})` : ''}</h3>
+  ${productos}${archivos}`;
+}
+
 async function abrir(x) {
   let extra = '';
   if (x.filePath && esRutaPdf(x.filePath)) {
@@ -370,9 +416,12 @@ async function abrir(x) {
   const pdf = x.assetFile
     ? `<p><b>PDF:</b> ${esc(x.assetFile)}${x.pageCount ? ` · ${esc(x.pageCount)} páginas` : ''}<br><small>Guardado en privado en Biblioteca; se abre con tu sesión, dentro de la app.</small></p>
        ${rutaPdf ? `<p><button class="primario" data-pdf="${esc(rutaPdf)}">Abrir PDF</button></p>` : ''}` : '';
-  const datosIdea = [x.seccion, x.plataforma, x.fuente, x.autor,
-    x.estado === 'sugerida' ? 'Por revisar' : x.estado,
-    x.favorito ? 'Favorita' : '', x.etiquetas].filter(Boolean).join(' · ');
+  const prov = fichaProveedor(x);
+  const datosIdea = prov
+    ? ['Proveedores', prov.centro].filter(Boolean).join(' · ')
+    : [x.seccion, x.plataforma, x.fuente, x.autor,
+      x.estado === 'sugerida' ? 'Por revisar' : x.estado,
+      x.favorito ? 'Favorita' : '', x.etiquetas].filter(Boolean).join(' · ');
 
   detalleActual = x;
   const esIdea = /Ideario|Ideas/.test(x.fuente || '');
@@ -384,6 +433,7 @@ async function abrir(x) {
     <h2>${esc(titulo(x))}</h2>
     ${datosIdea ? `<p class="meta">${esc(datosIdea)}</p>` : ''}
     <p>${esc(x.toque || x.desc || x.descripcion || x.description || x.texto || x.nota || '')}</p>
+    ${detalleProveedor(x)}
     ${x.ingredientes ? `<h3>Ingredientes (${esc(x.raciones || 10)} raciones)</h3><ul>${x.ingredientes.map(i => `<li>${esc(i.c)} ${esc(i.u)} ${esc(i.n)}</li>`).join('')}</ul>` : ''}
     ${x.pasos ? `<h3>Elaboración</h3><ol>${x.pasos.map(p => `<li>${esc(p)}</li>`).join('')}</ol>` : ''}
     ${x.pase ? `<p><b>Pase:</b> ${esc(x.pase)}</p>` : ''}
