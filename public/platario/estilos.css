@@ -79,3 +79,87 @@ textarea{width:100%;padding:11px;border:1px solid #b8c8cc;border-radius:10px;fon
 .fotoFila .tags span{background:#e6f3f1;border-radius:99px;padding:3px 8px;font-size:13px}
 @media(max-width:650px){.fotoFila{grid-template-columns:auto 1fr}}
 #fotoCompraModo button.on{background:#0f766e;color:white;border-color:#0f766e}
+
+/* Tandas 4+5+6: hoy, documentos/recetas, eventos, preparaciones, gasto, papelera */
+.herramientas{grid-template-columns:1fr 190px auto auto auto auto auto auto auto}
+@media(max-width:1100px){.herramientas{grid-template-columns:1fr 1fr 1fr}}
+@media(max-width:650px){.herramientas{grid-template-columns:1fr 1fr}}
+#cuentaInfo{margin:-8px 0 10px}
+.panel{grid-column:1/-1;background:white;border-radius:14px;padding:16px;box-shadow:0 2px 8px #0001}
+.panel h2{margin:0 0 6px;font-size:21px}
+.panelCab{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.panelAcciones{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.hoyGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
+.hoyNum{background:#e6f3f1;border-radius:12px;padding:12px;text-align:left}
+.hoyNum b{display:block;font-size:26px;color:#0f766e}
+.hoyNum span{font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:#526b73;font-weight:700}
+.hoyNum.alerta{background:#fdf0e2}.hoyNum.alerta b{color:#b45309}
+.hoySeccion{margin:12px 0 4px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#0f766e}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border-radius:99px;padding:7px 12px;font-size:14px;text-align:left}
+.chip small{display:block;color:#526b73}
+.chip.alerta{border-color:#e5b98a;background:#fdf6ec}
+.filaForm4{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.algGrid{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.algGrid label{margin:0;border:1px solid #b8c8cc;border-radius:99px;padding:7px 12px;cursor:pointer;background:white}
+.algGrid label.on{background:#0f766e;color:white;border-color:#0f766e}
+.algGrid input{width:auto;margin-right:6px}
+.recetaCols{display:grid;grid-template-columns:1fr 1.4fr;gap:16px}
+@media(max-width:650px){.recetaCols{grid-template-columns:1fr}}
+.recetaCols li.sub,.pasos li.sub{list-style:none;font-weight:800;color:#0f766e;margin:10px 0 4px -18px}
+.recetaCols .q{font-weight:800}
+.semanaNav{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.semanaNav b{font-size:17px}
+.evDia{grid-column:1/-1;margin-top:10px}
+.evDia h3{margin:0 0 8px;font-size:16px}
+.evTarjeta{text-align:left;width:100%}
+.evTarjeta .cnt{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.evTarjeta .cnt span{background:#16323f;color:white;border-radius:8px;padding:4px 9px;font-size:14px}
+.evTarjeta .al{color:#9a3412;font-weight:700}
+.evTarjeta .pe{color:#b45309;font-weight:700}
+.evTarjeta .gasto{color:#0f766e;font-weight:700;margin-top:6px}
+.plFila{display:grid;grid-template-columns:170px 1fr 110px 80px 70px auto;gap:6px;margin:6px 0;align-items:center}
+.plFila input,.plFila select{padding:9px}
+@media(max-width:800px){.plFila{grid-template-columns:1fr 1fr}}
+.elFila{display:grid;grid-template-columns:1fr 160px auto 140px auto;gap:6px;margin:6px 0;align-items:center}
+.elFila input,.elFila select{padding:9px}
+@media(max-width:800px){.elFila{grid-template-columns:1fr 1fr}}
+.tablaSimple{width:100%;border-collapse:collapse;background:white}
+.tablaSimple th,.tablaSimple td{border-bottom:1px solid #e2eaec;padding:8px;text-align:left;vertical-align:top}
+.tablaSimple th{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#526b73}
+.tablaSimple .r{text-align:right}
+.tablaSimple tr.g td{background:#e6f3f1;font-weight:800;color:#0f766e}
+.tareaFila{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #e2eaec}
+.tareaFila .ck{width:34px;height:34px;padding:0;border-radius:50%;font-weight:800;color:#0f766e}
+.tareaFila.hecho .tx{text-decoration:line-through;color:#526b73}
+.tareaFila.sug{opacity:.65}
+.tareaFila .tx small{display:block;color:#526b73}
+.pchip{border-radius:99px;padding:7px 12px;margin:0 6px 6px 0}
+.pchip.sin{border-color:#e5b98a;background:#fdf6ec}
+.pchip.sug{opacity:.65}
+.pchip.ok{border-color:#0f766e}
+.gastoSec{margin:16px 0 6px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#0f766e;font-weight:800}
+.gastoFila{display:grid;grid-template-columns:1fr 140px auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid #e2eaec}
+.gastoBar{background:#e6f3f1;border-radius:99px;height:12px;overflow:hidden}
+.gastoBar i{display:block;height:100%;background:#0f766e}
+@media(max-width:650px){.gastoFila{grid-template-columns:1fr auto}.gastoBar{display:none}}
+.papeleraFila{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #e2eaec;flex-wrap:wrap}
+.avisoSinConexion{background:#fdf0e2;border:1px solid #e5b98a;border-radius:12px;padding:12px 14px;margin:10px 0;font-weight:700}
+#printArea{display:none}
+@media print{
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block;color:#111;font:14px system-ui,sans-serif}
+  #printArea h1{font-size:22px;margin:0 0 4px}
+  #printArea h2{font-size:18px;margin:14px 0 6px}
+  #printArea h3{font-size:15px;margin:12px 0 4px}
+  #printArea table{width:100%;border-collapse:collapse;margin:8px 0}
+  #printArea th,#printArea td{border-bottom:1px solid #ccc;padding:5px 7px;text-align:left;vertical-align:top}
+  #printArea .r{text-align:right}
+  #printArea tr.g td{background:#eee;font-weight:800}
+  #printArea .pag{page-break-after:always}
+  #printArea .meta{color:#444}
+  #printArea .al{color:#9a3412;font-weight:700}
+  #printArea .pe{color:#92400e;font-weight:700}
+  #printArea img{max-width:100%}
+  #printArea .cols{display:grid;grid-template-columns:1fr 1.4fr;gap:20px}
+}

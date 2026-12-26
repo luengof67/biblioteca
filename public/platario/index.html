@@ -1,13 +1,18 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Biblioteca Platario</title><link rel="icon" href="icon-192.png"><link rel="stylesheet" href="estilos.css"></head>
-<body><header><div><small>PLATOS · RECETAS · IDEAS · DOCUMENTOS · PEDIDOS · COMPRA</small><h1>Biblioteca Platario</h1></div><button id="sesion">Entrar en Biblioteca</button></header>
+<body><header><div><small>HOY · PLATOS · RECETAS · DOCUMENTOS · EVENTOS · PEDIDOS · COMPRA</small><h1>Biblioteca Platario</h1></div><button id="sesion">Entrar en Biblioteca</button></header>
 <nav id="tabs"></nav><main>
 <section class="herramientas"><input id="buscar" type="search" placeholder="Buscar plato, receta, idea, documento, pedido o compra…">
 <select id="centro"><option value="todos">Ambos centros</option><option value="guadiana">Hotel Guadiana</option><option value="hotel2">Hotel Cumbria</option></select>
-<button id="anadirIdea" class="primario">Añadir idea</button>
+<button id="nuevoDocumento" class="primario">Nuevo documento</button>
+<button id="importarReceta">Importar receta</button>
+<button id="nuevoEvento">Nuevo evento</button>
+<button id="anadirIdea">Añadir idea</button>
 <button id="nuevoProveedor">Nuevo proveedor</button>
 <button id="pedidoFoto">Pedido desde foto</button>
+<button id="imprimirListado">Imprimir listado</button>
+<button id="copiaBtn">Copia de seguridad</button>
 <label class="boton">Importar copia JSON<input id="importar" type="file" accept=".json,application/json" hidden></label></section>
-<p id="estado" role="status"></p><section id="lista" class="lista"></section></main>
+<p id="estado" role="status"></p><p id="cuentaInfo" class="meta"></p><section id="lista" class="lista"></section></main>
 <dialog id="detalle"><button id="cerrar" aria-label="Cerrar">×</button><div id="detalleContenido"></div></dialog>
 <dialog id="visor"><div class="visorCabecera"><h2 id="visorTitulo">PDF</h2><button id="visorCerrar" aria-label="Cerrar visor">×</button></div>
 <div class="visorBarra"><button id="visorAnterior">‹ Anterior</button><span id="visorPagina">Cargando PDF…</span><button id="visorSiguiente">Siguiente ›</button><button id="visorMenos" aria-label="Alejar">−</button><button id="visorMas" aria-label="Acercar">+</button><a id="visorFuera" href="#" target="_blank" rel="noopener">Abrir fuera</a></div>
@@ -51,6 +56,7 @@
 <p class="meta" id="pedInfo"></p>
 <label>Centro<select id="pedCentro"></select></label>
 <label>Entrega<input id="pedEntrega" maxlength="80" placeholder="Ej. sábado 26/12"></label>
+<label>Evento (para el gasto €/pax)<select id="pedEvento"></select></label>
 <h3>Productos</h3><div id="pedProductos"></div>
 <label>Otros productos (uno por línea)<textarea id="pedExtra" rows="3" placeholder="Ej. 1 caja de servilletas"></textarea></label>
 <p id="pedTotal" class="meta"></p>
@@ -124,4 +130,171 @@
 <button type="button" class="primario" id="fotoCompraGuardar" disabled>Añadir a la lista</button>
 </div>
 </form></dialog>
+
+<dialog id="documentoDialogo"><form method="dialog" id="documentoForm">
+<h2 id="docTitulo">Documento</h2>
+<p class="meta">Se guarda en la misma ficha que usa la Biblioteca clásica. Los proveedores se editan en su ficha.</p>
+<label>Título<input id="docNombre" required maxlength="200"></label>
+<label>Categoría<select id="docCat"></select></label>
+<label id="docSubWrap">Tipo de receta<select id="docSub"></select></label>
+<label>Centro<select id="docCentro"></select></label>
+<label>Etiquetas (separadas por comas)<input id="docTags" maxlength="500"></label>
+<label>Descripción / notas<textarea id="docDesc" rows="3" maxlength="4000"></textarea></label>
+<p id="docArchivoActual" class="meta"></p>
+<label id="docQuitarWrap"><input id="docQuitarArchivo" type="checkbox" style="width:auto"> Quitar el archivo adjunto</label>
+<label>Archivo PDF o foto (al crear puedes subir varios: una ficha por archivo)<input id="docFile" type="file" accept=".pdf,image/*" multiple></label>
+<p class="meta">El texto de dentro del PDF se indexa para poder buscarlo, como en la clásica.</p>
+<p id="docEstado" role="status"></p>
+<div class="fila"><button value="cancelar" formnovalidate>Cerrar</button><button class="primario" value="guardar" id="docGuardar">Guardar documento</button></div>
+</form></dialog>
+
+<dialog id="recetaDialogo"><form method="dialog" id="recetaForm">
+<h2 id="recetaTitulo">Importar receta</h2>
+<div id="recPaso1">
+<div class="fila filaWrap" style="justify-content:flex-start" id="recModo">
+<button type="button" data-rec-modo="url">Desde una web</button>
+<button type="button" data-rec-modo="texto">Pegando el texto</button>
+<button type="button" data-rec-modo="pdf">Desde un PDF</button>
+<button type="button" data-rec-modo="manual">A mano</button>
+</div>
+<div id="recUrlBox"><label>Enlace de la receta<input id="recUrl" type="url" placeholder="https://…"></label>
+<label><input id="recIaUrl" type="checkbox" style="width:auto"> Leerla con IA si la web no trae los datos ordenados (cuenta en tu límite diario)</label>
+<button type="button" class="primario" id="recLeer">Leer receta</button></div>
+<div id="recTextoBox" hidden><label>Texto de la receta<textarea id="recTexto" rows="10" placeholder="Ingredientes… Elaboración…"></textarea></label>
+<label><input id="recIaTexto" type="checkbox" style="width:auto" checked> Interpretarla con IA (cuenta en tu límite diario; si falla, se interpreta sin IA)</label>
+<button type="button" class="primario" id="recInterpretar">Interpretar</button></div>
+<div id="recPdfBox" hidden><label>PDF de la receta<input id="recPdfFile" type="file" accept=".pdf,application/pdf"></label>
+<p class="meta">Se lee el texto del PDF y, si el lector IA responde, se ordena con IA. Nada se guarda hasta que lo revises.</p></div>
+<p id="recEstado1" role="status"></p>
+</div>
+<div id="recPaso2" hidden>
+<p id="recAviso" role="status"></p>
+<label>Título<input id="rTitulo" required maxlength="200"></label>
+<label>Tipo<select id="rSub"></select></label>
+<label>Centro<select id="rCentro"></select></label>
+<div class="filaForm4">
+<label>Raciones<input id="rRac" maxlength="60" placeholder="Ej. 4 raciones"></label>
+<label>Preparación<input id="rPrep" maxlength="60"></label>
+<label>Cocción<input id="rCoc" maxlength="60"></label>
+<label>Total<input id="rTotal" maxlength="60"></label>
+</div>
+<label>Ingredientes (uno por línea; «## Apartado» para separar)<textarea id="rIng" rows="9"></textarea></label>
+<label>Elaboración (un paso por línea)<textarea id="rPasos" rows="9"></textarea></label>
+<h3>Alérgenos</h3><div id="rAlg" class="algGrid"></div>
+<p class="meta">Marcados al detectar ingredientes; revísalos tú antes de guardar.</p>
+<label>Etiquetas (separadas por comas)<input id="rTags" maxlength="300"></label>
+<label>Notas<textarea id="rDesc" rows="2" maxlength="2000"></textarea></label>
+<label>Imagen (enlace, opcional)<input id="rImg" type="url" maxlength="2000"></label>
+<label>Fuente (enlace, opcional)<input id="rUrlFuente" type="url" maxlength="2000"></label>
+<p id="recEstado2" role="status"></p>
+</div>
+<div class="fila filaWrap"><button value="cancelar" formnovalidate id="recCerrar">Cerrar</button>
+<button type="button" id="recVolver" hidden>Volver</button>
+<button type="button" class="primario" id="recetaGuardar" hidden>Guardar receta</button></div>
+</form></dialog>
+
+<dialog id="eventoDialogo"><form method="dialog" id="eventoForm">
+<h2 id="evTitulo">Evento</h2>
+<p class="meta" id="evGastoInfo"></p>
+<div class="filaForm4">
+<label>Fecha<input id="evFecha" type="date" required></label>
+<label>Hora<input id="evHora" maxlength="20" placeholder="14:30"></label>
+<label>Servicio<select id="evServ"><option>Desayuno</option><option>Almuerzo</option><option selected>Comida</option><option>Cóctel</option><option>Merienda</option><option>Cena</option><option>Otro</option></select></label>
+<label>Centro<select id="evCentro"></select></label>
+</div>
+<label>Cliente / evento<input id="evCliente" required maxlength="200"></label>
+<div class="filaForm4">
+<label>Pax<input id="evPax" type="number" min="0" max="5000" inputmode="numeric"></label>
+<label>Nota pax<input id="evPaxNota" maxlength="40" placeholder="Ej. aprox."></label>
+<label>Niños<input id="evNinos" type="number" min="0" max="500" inputmode="numeric"></label>
+<label><input id="evPan" type="checkbox" style="width:auto" checked> Pan (1 por comensal)</label>
+</div>
+<label>Menú de la Biblioteca<select id="evMenu"></select></label>
+<button type="button" id="evMenuVer">Ver menú</button>
+<h3>Platos</h3><div id="evPlatos"></div>
+<div class="fila filaWrap" style="justify-content:flex-start">
+<button type="button" id="evPlatoAdd">Añadir plato</button>
+<button type="button" id="evPegaBtn">Pegar menú como texto</button></div>
+<div id="evPega" hidden><label>Menú pegado<textarea id="evPegaTxt" rows="8"></textarea></label>
+<div class="fila filaWrap" style="justify-content:flex-start">
+<button type="button" class="primario" id="evPegaLeer">Leer platos</button>
+<button type="button" id="evPegaCancel">Cancelar</button></div></div>
+<label>Particularidades (una por línea: celíacos, alergias…)<textarea id="evParts" rows="3"></textarea></label>
+<label>Pendientes de confirmar (uno por línea)<textarea id="evPend" rows="2"></textarea></label>
+<label>Sala / notas<input id="evSala" maxlength="300"></label>
+<p id="evEstado" role="status"></p>
+<div class="fila filaWrap"><button value="cancelar" formnovalidate>Cerrar</button>
+<button type="button" id="evBorrar">Mover a papelera</button>
+<button type="button" id="evDuplicar">Duplicar</button>
+<button type="button" class="primario" id="evGuardar">Guardar evento</button></div>
+</form></dialog>
+
+<dialog id="prepFichaDialogo"><form method="dialog" id="prepFichaForm">
+<h2 id="pfTitulo">Preparaciones del plato</h2>
+<p id="pfAviso" class="meta" hidden>Ficha sugerida, por revisar: sus tareas salen en gris hasta que la des por buena.</p>
+<div id="pfElab"></div>
+<button type="button" id="pfAdd">Añadir elaboración</button>
+<p id="pfEstado" role="status"></p>
+<div class="fila filaWrap"><button value="cancelar" formnovalidate>Cerrar</button>
+<button type="button" id="pfBorrar">Quitar ficha</button>
+<button type="button" class="primario" id="pfGuardar">Guardar</button></div>
+</form></dialog>
+
+<dialog id="prepTareaDialogo"><form method="dialog" id="prepTareaForm">
+<h2 id="ptTitulo">Tarea</h2>
+<p id="ptInfo" class="meta"></p>
+<label>Tarea<input id="ptTexto" maxlength="200" required></label>
+<label>Cantidad<input id="ptCantidad" maxlength="40" placeholder="Ej. 1 caja"></label>
+<label>Fecha<input id="ptFecha" type="date" required></label>
+<label id="ptDestWrap">Para (destino, opcional)<input id="ptDest" maxlength="120"></label>
+<p id="ptEstado" role="status"></p>
+<div class="fila filaWrap"><button value="cancelar" formnovalidate>Cerrar</button>
+<button type="button" id="ptQuitar">Quitar</button>
+<button type="button" class="primario" id="ptGuardar">Guardar tarea</button></div>
+</form></dialog>
+
+<dialog id="gastoDialogo"><form method="dialog" id="gastoForm">
+<h2>Informe de gasto</h2>
+<p class="meta">Desde los pedidos enviados. Estimado (precios de ficha) y apuntado a mano van separados, nunca mezclados.</p>
+<div class="filaForm4">
+<label>Periodo<select id="gastoPeriodo"><option value="mes">Este mes</option><option value="mesAnterior">Mes anterior</option><option value="3">Últimos 3 meses</option><option value="6">Últimos 6 meses</option><option value="12">Últimos 12 meses</option><option value="todo">Todo</option></select></label>
+<label>Centro<select id="gastoCentro"></select></label>
+</div>
+<div id="gastoBox"></div>
+<div class="fila filaWrap"><button value="cancelar" formnovalidate>Cerrar</button>
+<button type="button" id="gastoImprimir">Imprimir informe</button></div>
+</form></dialog>
+
+<dialog id="papeleraDialogo"><form method="dialog" id="papeleraForm">
+<h2>Papelera</h2>
+<p id="papeleraInfo" class="meta"></p>
+<div id="papeleraLista"></div>
+<p id="papeleraEstado" role="status"></p>
+<div class="fila filaWrap"><button value="cancelar" formnovalidate>Cerrar</button>
+<button type="button" id="papeleraLimpiar">Borrar definitivo lo de más de 30 días</button></div>
+</form></dialog>
+
+<dialog id="copiaDialogo"><form method="dialog" id="copiaForm">
+<h2>Copia de seguridad</h2>
+<p class="meta">Copia completa en JSON (documentos, eventos, pedidos, compra, preparaciones y papelera), el mismo formato que la Biblioteca clásica: una copia de una se restaura en la otra. Los archivos PDF/fotos no van dentro, solo sus rutas.</p>
+<p id="copiaInfo" class="meta"></p>
+<div class="fila filaWrap" style="justify-content:flex-start">
+<button type="button" class="primario" id="copiaExportar">Descargar copia completa</button>
+<label class="boton" id="copiaRestaurarWrap">Restaurar copia…<input id="copiaRestaurarFile" type="file" accept=".json,application/json" hidden></label>
+</div>
+<div id="copiaPlan"></div>
+<p id="copiaEstado" role="status"></p>
+<div class="fila"><button value="cancelar" formnovalidate>Cerrar</button></div>
+</form></dialog>
+
+<dialog id="compartirPaginasDialogo"><form method="dialog" id="compartirPaginasForm">
+<h2>Compartir páginas del libro</h2>
+<p id="compInfo" class="meta"></p>
+<label>Páginas (ej. 12-15, 20)<input id="compPags"></label>
+<p id="compEstado" role="status"></p>
+<div class="fila filaWrap"><button value="cancelar" formnovalidate>Cerrar</button>
+<button type="button" class="primario" id="compGo">Compartir</button></div>
+</form></dialog>
+
+<div id="printArea" aria-hidden="true"></div>
 <script type="module" src="app.js"></script></body></html>

@@ -447,3 +447,227 @@ test('cantidad con letras: ningún campo de cantidad fuerza teclado numérico', 
   assert.ok(!/data-q .*inputmode="decimal"/.test(app), 'cantidad de foto/lista sin teclado decimal');
   assert.match(app, /data-i="\$\{i\}" type="text" inputmode="text" placeholder="Ej\. 1 caja"/);
 });
+
+// ---- Tandas 4+5+6: documentos/recetas, eventos/prep/gasto/hoy, papelera/copia ----
+import {
+  detectarAlergenos, parsearTextoReceta, clasificarReceta, datosDocumentoFormulario,
+  datosRecetaFormulario, coincideBusquedaDoc, tituloDeArchivo, textoBuscableRecortado,
+  MAX_TEXTO_BUSCABLE, escalarLineaIngrediente, leerPaginasCompartir,
+  datosEventoFormulario, leerMenuTexto, cantLineaEvento, filasResumenEventos,
+  filasPanEventos, gastoEventoCalc, calcularPreparaciones, tareasAtrasadasCalc,
+  datosFichaPrep, gastoPeriodoCalc, panelHoyCalc, alertasPrecioCalc,
+  itemsPapeleraCalc, viejosPapelera, construirCopia, validarCopiaBiblioteca,
+  prepararDocRestauracion, planRestauracion, textoPermiso, COLECCIONES_COPIA,
+} from '../../public/platario/logic.js';
+
+test('tanda 4: alérgenos como la clásica, con exclusiones', () => {
+  assert.deepEqual(
+    detectarAlergenos(['200 g de harina de trigo', '2 huevos', '100 ml de nata', 'gambas peladas']),
+    ['gluten', 'crustaceos', 'huevos', 'lacteos'],
+  );
+  assert.deepEqual(detectarAlergenos(['harina de arroz', 'leche de coco', 'nuez moscada']), []);
+  assert.deepEqual(detectarAlergenos(['salsa de soja', 'mayonesa']), ['gluten', 'huevos', 'soja', 'mostaza']);
+  assert.deepEqual(detectarAlergenos(['## Para la salsa', 'sal']), []);
+});
+
+test('tanda 4: texto pegado se separa en ingredientes y pasos', () => {
+  const rec = parsearTextoReceta([
+    'Tarta de queso', '4 raciones', 'Ingredientes', '500 g de queso crema', '3 huevos',
+    'Elaboración', 'Mezclar todo.', 'Hornear 40 minutos.',
+  ].join('\n'));
+  assert.equal(rec.titulo, 'Tarta de queso');
+  assert.deepEqual(rec.ingredientes, ['500 g de queso crema', '3 huevos']);
+  assert.deepEqual(rec.pasos, ['Mezclar todo.', 'Hornear 40 minutos.']);
+  assert.equal(clasificarReceta(rec), 'postres');
+});
+
+test('tanda 4: documento y receta guardan el formato de la clásica', () => {
+  const { datos, borrar } = datosDocumentoFormulario(
+    { title: 'Menú verano', cat: 'menus', centro: 'hotel2', tags: 'verano, grupos', desc: 'x' },
+    { sub: 'carnes', contact: 'Paco', receta: { ingredientes: [] } },
+  );
+  assert.deepEqual(datos, {
+    title: 'Menú verano', cat: 'menus', centro: 'hotel2', tags: ['verano', 'grupos'], desc: 'x',
+  });
+  assert.ok(borrar.includes('sub') && borrar.includes('contact'));
+  const rec = datosRecetaFormulario({
+    title: 'Sopa de ajo', sub: '', centro: 'ambos', raciones: '4 raciones',
+    ingredientes: ['4 dientes de ajo', 'pan duro'], pasos: ['Dorar el ajo.'],
+    alergenos: ['gluten'], url: 'https://www.ejemplo.es/sopa', tags: 'invierno',
+  });
+  assert.equal(rec.cat, 'recetas');
+  assert.equal(rec.sub, 'sopas');
+  assert.equal(rec.receta.racionesNum, 4);
+  assert.deepEqual(rec.receta.alergenos, ['gluten']);
+  assert.equal(rec.receta.fuente.sitio, 'ejemplo.es');
+});
+
+test('tanda 4: el buscador encuentra dentro del texto del PDF', () => {
+  const d = { title: 'APPCC', cat: 'appcc', textoBuscable: 'Registro de temperaturas del abatidor' };
+  assert.equal(coincideBusquedaDoc(d, 'abatidor'), true);
+  assert.equal(coincideBusquedaDoc(d, 'temperaturas abatidor'), true);
+  assert.equal(coincideBusquedaDoc(d, 'congelador'), false);
+  assert.equal(textoBuscableRecortado('x'.repeat(60000)).length, MAX_TEXTO_BUSCABLE);
+  assert.equal(tituloDeArchivo('folleto_verano-2026.pdf'), 'Folleto verano 2026');
+  assert.deepEqual(escalarLineaIngrediente('200 g de harina', 2), { q: '400', resto: ' g de harina', sub: false });
+  assert.deepEqual(leerPaginasCompartir('12-14, 20', 30), [12, 13, 14, 20]);
+  assert.throws(() => leerPaginasCompartir('1-25', 30), /Máximo 20/);
+});
+
+const EVENTO = {
+  id: 'ev1', fecha: '2026-12-28', cliente: 'Grupo A', centro: 'guadiana',
+  pax: 100, ninos: 10, pan: true,
+  platos: [
+    { s: 'entrantes', n: 'Ensalada' },
+    { s: 'eleccion', n: 'Carrillada' },
+    { s: 'eleccion', n: 'Bacalao', c: 30 },
+    { s: 'infantil', n: 'Pasta infantil' },
+    { s: 'postre', n: 'Tarta', u: 2 },
+  ],
+};
+
+test('tanda 5: cantidades de evento (60 %, recuento, niños, uds, pan)', () => {
+  assert.equal(cantLineaEvento(EVENTO, EVENTO.platos[0]).q, 100);
+  assert.deepEqual(cantLineaEvento(EVENTO, EVENTO.platos[1]), { q: 60, uds: false, pct: true });
+  assert.equal(cantLineaEvento(EVENTO, EVENTO.platos[2]).q, 30);
+  assert.equal(cantLineaEvento(EVENTO, EVENTO.platos[3]).q, 10);
+  assert.deepEqual(cantLineaEvento(EVENTO, EVENTO.platos[4]), { q: 200, uds: true, pct: false });
+  const filas = filasResumenEventos([EVENTO]);
+  assert.ok(filas.some(f => f.n === 'Carrillada' && f.q === 60));
+  assert.equal(filasPanEventos([EVENTO], false).at(-1).q, 110);
+  const datos = datosEventoFormulario({ ...EVENTO, parts: '1 celíaco\n2 sin pescado', pend: '' });
+  assert.deepEqual(datos.parts, ['1 celíaco', '2 sin pescado']);
+  assert.equal(datos.platos[2].c, 30);
+});
+
+test('tanda 5: menú pegado se lee por secciones con alérgenos', () => {
+  const platos = leerMenuTexto('Entrantes\nEnsalada de tomate (1, 7)\nPostre\nTarta de queso');
+  assert.deepEqual(platos, [
+    { s: 'entrantes', n: 'Ensalada de tomate', a: '1,7' },
+    { s: 'postre', n: 'Tarta de queso', a: '' },
+  ]);
+});
+
+test('tanda 5: gasto por evento separa estimado y apuntado, €/pax', () => {
+  const pedidos = [
+    { id: 'p1', eventoId: 'ev1', estado: 'enviado', total: 550, importeApuntadoTotal: 500, sinPrecio: 2 },
+    { id: 'p2', eventoId: 'ev1', estado: 'enviado', total: 110 },
+    { id: 'p3', eventoId: 'ev1', estado: 'preparado', total: 999 },
+    { id: 'p4', eventoId: 'otro', estado: 'enviado', total: 999 },
+  ];
+  const g = gastoEventoCalc(EVENTO, pedidos);
+  assert.equal(g.pedidos, 2);
+  assert.equal(g.estimado, 660);
+  assert.equal(g.apuntado, 500);
+  assert.equal(g.porPax, 6);
+  assert.equal(g.sinPrecio, 2);
+});
+
+test('tanda 5: preparaciones generan tareas y compras como la clásica', () => {
+  const prepFichas = [{
+    id: 'ensalada', plato: 'Ensalada', clave: 'ensalada', sug: false,
+    elab: [
+      { n: 'Lavar lechuga', a: 'd1', compra: false },
+      { n: 'Vinagreta', a: 'pase', compra: false },
+      { n: 'Pan rallado', a: 'd0', compra: true, prov: 'Aldo' },
+    ],
+  }];
+  const datos = {
+    eventos: [EVENTO], prepFichas, prepTareas: [], semanaIso: '2026-12-28', centro: 'todos',
+  };
+  const { tareas, compras, sinFicha } = calcularPreparaciones(datos);
+  assert.equal(tareas.find(t => t.n === 'Lavar lechuga').fecha, '2026-12-27');
+  assert.equal(tareas.find(t => t.n === 'Vinagreta').pase, true);
+  assert.equal(compras[0].n, 'Pan rallado');
+  assert.ok(sinFicha.includes('Carrillada'));
+  const conEstado = calcularPreparaciones({
+    ...datos,
+    prepTareas: [{ id: '2026-12-27|lavar lechuga', k: '2026-12-27|lavar lechuga', hecho: true }],
+  });
+  assert.equal(conEstado.tareas.find(t => t.n === 'Lavar lechuga').hecho, true);
+  const atrasadas = tareasAtrasadasCalc(
+    { eventos: [EVENTO], prepFichas, prepTareas: [], centro: 'todos' }, '2026-12-28',
+  );
+  assert.ok(atrasadas.some(t => t.n === 'Lavar lechuga'));
+  assert.deepEqual(datosFichaPrep('Ensalada', [{ n: 'Lavar', a: 'd1', compra: false }]).elab,
+    [{ n: 'Lavar', a: 'd1', compra: false }]);
+});
+
+test('tanda 5: informe de gasto por periodo y hotel', () => {
+  const pedidos = [
+    { id: 'p1', prov: 'Aldo', centro: 'guadiana', estado: 'enviado', entregaISO: '2026-12-10', total: 100, importeApuntadoTotal: 90, eventoId: 'ev1' },
+    { id: 'p2', prov: 'Aldo', centro: 'hotel2', estado: 'enviado', entregaISO: '2026-12-11', total: 50 },
+    { id: 'p3', prov: 'Benivaldo', centro: 'guadiana', estado: 'enviado', entregaISO: '2026-11-11', total: 70 },
+    { id: 'p4', prov: 'Aldo', centro: 'guadiana', estado: 'preparado', entregaISO: '2026-12-12', total: 999 },
+  ];
+  const g = gastoPeriodoCalc(pedidos, { periodo: 'mes', centro: 'guadiana', ahora: new Date(2026, 11, 26) });
+  assert.equal(g.n, 1);
+  assert.equal(g.estimado, 100);
+  assert.equal(g.apuntado, 90);
+  assert.equal(g.asignados.length, 1);
+  const todo = gastoPeriodoCalc(pedidos, { periodo: 'todo', centro: 'todos', ahora: new Date(2026, 11, 26) });
+  assert.equal(todo.estimado, 220);
+  assert.equal(todo.porProveedor[0].k, 'Aldo');
+});
+
+test('tanda 5: panel de hoy suma avisos sin mezclar centros', () => {
+  const documentos = [{
+    id: 'prov1', cat: 'proveedores', title: 'Aldo', centro: 'guadiana', dias: ['D'],
+    productos: [{ n: 'Aceite', p: '40 €', alerta: { antes: '30 €', ahora: '40 €', pct: 33 } }],
+  }];
+  assert.equal(alertasPrecioCalc(documentos, 'guadiana').length, 1);
+  assert.equal(alertasPrecioCalc(documentos, 'hotel2').length, 0);
+  const panel = panelHoyCalc({
+    eventos: [{ ...EVENTO, fecha: '2026-12-27' }],
+    pedidosRaw: [{ id: 'p1', prov: 'Aldo', centro: 'guadiana', estado: 'enviado', entregaISO: '2026-12-27' }],
+    compra: [{ id: 'c1', t: 'cebolla', c: 'guadiana', hecho: false }],
+    documentos, prepFichas: [], prepTareas: [], hoyIso: '2026-12-27', centro: 'guadiana',
+  });
+  assert.equal(panel.evs.length, 1);
+  assert.equal(panel.recSin.length, 1);
+  assert.equal(panel.listaPend.length, 1);
+  assert.ok(panel.avisos >= 3);
+});
+
+test('tanda 6: papelera según rol y limpieza de 30 días', () => {
+  const borrados = {
+    documentos: [
+      { id: 'd1', title: 'Ficha', borrado: true, borradoPor: 'a@x.es', borradoEn: '2026-12-20T00:00:00Z' },
+      { id: 'd2', title: 'Otra', borrado: true, borradoPor: 'b@x.es', borradoEn: '2026-11-01T00:00:00Z' },
+      { id: 'd3', title: 'Idea', cat: 'platario-idea', borrado: true, borradoPor: 'a@x.es' },
+    ],
+    eventos: [{ id: 'e1', cliente: 'Grupo', fecha: '2026-12-01', borrado: true, borradoPor: 'a@x.es' }],
+    pedidos: [],
+  };
+  assert.equal(itemsPapeleraCalc(borrados, { esAdmin: true }).length, 3);
+  assert.equal(itemsPapeleraCalc(borrados, { email: 'a@x.es' }).length, 2);
+  const viejos = viejosPapelera(itemsPapeleraCalc(borrados, { esAdmin: true }),
+    Date.parse('2026-12-26T00:00:00Z'));
+  assert.deepEqual(viejos.map(x => x.d.id), ['d2']);
+});
+
+test('tanda 6: copia formato 2 compatible y plan de restauración', () => {
+  const colecciones = Object.fromEntries(COLECCIONES_COPIA.map(n => [n, []]));
+  colecciones.documentos = [{ id: 'd1', title: 'Sopa', cat: 'recetas', createdAt: '2026-12-01T00:00:00.000Z', _pend: true }];
+  const copia = construirCopia(colecciones, { email: 'jose@x.es', fecha: '2026-12-26T00:00:00.000Z' });
+  assert.equal(copia.app, 'Biblioteca de cocina');
+  assert.equal(copia.formato, 2);
+  assert.equal(copia.totales.documentos, 1);
+  assert.equal('_' in copia.colecciones.documentos[0], false);
+  assert.equal(validarCopiaBiblioteca(copia), copia);
+  assert.throws(() => validarCopiaBiblioteca({ app: 'Otra', colecciones: {} }), /no parece una copia/);
+  const { id, datos } = prepararDocRestauracion(copia.colecciones.documentos[0]);
+  assert.equal(id, 'd1');
+  assert.ok(datos.createdAt instanceof Date);
+  const plan = planRestauracion(copia, { documentos: [{ id: 'd1', title: 'Sopa distinta' }] });
+  assert.deepEqual(plan.documentos, { total: 1, nuevos: 0, actualiza: 1, iguales: 0 });
+  const planNuevo = planRestauracion(copia, {});
+  assert.equal(planNuevo.documentos.nuevos, 1);
+});
+
+test('tanda 6: rol y centros visibles', () => {
+  assert.equal(textoPermiso({ rol: 'admin', centros: [] }, 'jose@x.es'),
+    'jose@x.es · Administrador · Hotel Guadiana y Hotel Cumbria');
+  assert.equal(textoPermiso({ rol: 'lectura', centros: ['hotel2'] }, ''),
+    'Solo lectura · Hotel Cumbria');
+});
