@@ -14,7 +14,7 @@ import {
   CENTROS_COMPRA, textoListaCompraWa, prepararCompra, compraVisibleCentro,
   separarCantidadCompra, buscarProveedorNombre, lineasCompraParaPedidos,
   agruparLineasCompraPedidos, lineasFotoCompra,
-  okPorDefectoFotoCompra,
+  okPorDefectoFotoCompra, esArchivoPdf, esArchivoHojaCompra, MAX_PAGINAS_PDF_COMPRA,
   CATS_DOC, nombreCatDoc, SUBCATS_RECETA, nombreSubReceta, ALERGENOS, nombreAlergeno,
   detectarAlergenos, parsearTextoReceta, clasificarReceta, tituloLimpioReceta,
   datosDocumentoFormulario, datosRecetaFormulario, coincideBusquedaDoc,
@@ -1487,6 +1487,37 @@ async function reducirFoto(file, lado = 2000) {
   return c.toDataURL('image/jpeg', 0.85);
 }
 
+// PDF → una imagen JPEG por página (con el PDF.js que ya trae la app),
+// para leerlo con el mismo lector IA que la foto. Sin subir el PDF entero.
+async function paginasPdfAImagenes(file, lado = 1600) {
+  const pdfjs = await import('./pdfjs/pdf.min.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdfjs/pdf.worker.min.mjs', import.meta.url).href;
+  const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+  try {
+    if (doc.numPages > MAX_PAGINAS_PDF_COMPRA) {
+      throw new Error(`El PDF tiene ${doc.numPages} páginas y solo se leen ${MAX_PAGINAS_PDF_COMPRA} de una vez. Parte el PDF o sube las hojas por foto.`);
+    }
+    const imagenes = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const pagina = await doc.getPage(n);
+      const base = pagina.getViewport({ scale: 1 });
+      const escala = Math.min(3, lado / Math.max(base.width, base.height));
+      const vista = pagina.getViewport({ scale: escala });
+      const c = document.createElement('canvas');
+      c.width = Math.round(vista.width);
+      c.height = Math.round(vista.height);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, c.width, c.height);
+      await pagina.render({ canvasContext: ctx, viewport: vista }).promise;
+      imagenes.push(c.toDataURL('image/jpeg', 0.85));
+    }
+    return imagenes;
+  } finally {
+    if (doc.destroy) doc.destroy();
+  }
+}
+
 // ---- Recepción ----
 let recForm = null; // { raw, lineas, paquete }
 const REC_EST_TXT = { ok: 'OK', falta: 'Falta', sobra: 'Sobra', danado: 'Dañado', 'no-llego': 'No llegó' };
@@ -2059,7 +2090,7 @@ function pintarListaCompra() {
       <button type="button" data-compra="copiar" ${pendCentro ? '' : 'disabled'}>Copiar lista</button>
       <button type="button" data-compra="hoja" title="Plantilla en blanco para rellenar a mano">Hoja para imprimir</button>
       ${editable ? `<button type="button" class="primario" data-compra="a-pedidos" ${pendCentro ? '' : 'disabled'}>Pasar a pedidos (${pendCentro})</button>
-      <button type="button" data-compra="foto">Foto de hoja escrita</button>
+      <button type="button" data-compra="foto">Foto o PDF de hoja</button>
       ${hechosCentro ? `<button type="button" data-compra="limpiar">Quitar lo tachado (${hechosCentro})</button>` : ''}` : ''}
     </div>
     ${pend.length ? gruposCompraHtml(pend, editable)
@@ -2108,7 +2139,7 @@ function imprimirHojaLista() {
     <div class="lh-datos">${centro}<div><b>Fecha</b><span></span></div><div><b>Apuntado por</b><span></span></div></div>
     <table class="lh-tab"><thead><tr><th></th><th>✓</th><th style="width:52%">Producto</th><th style="width:15%">Cantidad</th><th>Notas / proveedor</th></tr></thead>
     <tbody>${filas}</tbody></table>
-    <div class="lh-pie"><span>Marca ✓ al comprarlo. Para pasarla a la app: Lista de la compra › «Foto de hoja escrita».</span><span>Pasado a la app: ☐</span></div>`;
+    <div class="lh-pie"><span>Marca ✓ al comprarlo. Para pasarla a la app: Lista de la compra › «Foto o PDF de hoja».</span><span>Pasado a la app: ☐</span></div>`;
   window.print();
 }
 
@@ -2337,18 +2368,31 @@ function abrirFotoCompra() {
   if (![...$('#fotoCompraCentro').options].some(o => o.value === $('#fotoCompraCentro').value)) {
     $('#fotoCompraCentro').selectedIndex = 0;
   }
-  $('#fotoCompraEstado').textContent = 'Elige la foto de la hoja; se revisa antes de guardar nada.';
+  $('#fotoCompraEstado').textContent = 'Elige la foto o el PDF de la hoja; se revisa antes de guardar nada.';
   pintarFotoCompra();
   $('#fotoCompraDialogo').showModal();
 }
 
 async function leerFotosCompra(files, anadir = false) {
-  const fotos = [...(files || [])].filter(f => /^image\//.test(f.type) || !f.type);
-  if (!fotos.length || fotoCompra.leyendo) return;
+  const archivos = [...(files || [])].filter(f => esArchivoHojaCompra(f.name, f.type));
+  if (!archivos.length || fotoCompra.leyendo) return;
   fotoCompra.leyendo = true;
   if (!anadir) fotoCompra.lineas = [];
   const hojaBase = fotoCompra.lineas.length
     ? Math.max(...fotoCompra.lineas.map(l => l.hoja)) : 0;
+  // Cada foto es una hoja; cada página de un PDF también (cuenta como una
+  // lectura IA por página, igual que una foto).
+  const imagenes = [];
+  const fallosArchivo = [];
+  for (const f of archivos) {
+    try {
+      if (esArchivoPdf(f.name, f.type)) imagenes.push(...await paginasPdfAImagenes(f, 1600));
+      else imagenes.push(await reducirFoto(f, 1600));
+    } catch (e) {
+      fallosArchivo.push(`${f.name || 'Archivo'}: ${e.message || 'no se pudo abrir.'}`);
+    }
+  }
+  const fotos = imagenes;
   let listas = 0;
   const aviso = () => {
     $('#fotoCompraEstado').textContent = fotos.length > 1
@@ -2357,13 +2401,13 @@ async function leerFotosCompra(files, anadir = false) {
   };
   aviso();
   pintarFotoCompra();
-  const leer = async f => {
+  const leer = async imagen => {
     try {
       return await llamarLector('/compra', {
-        imagen: await reducirFoto(f, 1600), tipo: 'image/jpeg',
+        imagen, tipo: 'image/jpeg',
         proveedores: proveedores().map(d => d.title).slice(0, 200),
       });
-    } catch (e) { return { error: e.message || 'no se pudo leer la foto.' }; }
+    } catch (e) { return { error: e.message || 'no se pudo leer la hoja.' }; }
     finally { listas++; aviso(); }
   };
   const res = new Array(fotos.length);
@@ -2396,7 +2440,8 @@ async function leerFotosCompra(files, anadir = false) {
   $('#fotoCompraEstado').textContent = [
     fotoCompra.lineas.length
       ? 'Hoja leída. Revisa cada línea antes de guardar: no se ha guardado nada todavía.'
-      : 'No se ha encontrado ninguna línea en la foto.',
+      : 'No se ha encontrado ninguna línea en la hoja.',
+    ...fallosArchivo,
     ...fallos,
   ].join(' ');
   pintarFotoCompra();

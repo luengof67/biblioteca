@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   norm, duplicados, clasificarImportacion, docFirestore, unirSinDuplicar,
   sesionDesdeLogin, sesionDesdeRenovacion, tokenVigente,
+  esArchivoPdf, esArchivoHojaCompra, MAX_PAGINAS_PDF_COMPRA,
 } from '../../public/platario/logic.js';
 
 test('normaliza', () => {
@@ -670,4 +671,14 @@ test('tanda 6: rol y centros visibles', () => {
     'jose@x.es · Administrador · Hotel Guadiana y Hotel Cumbria');
   assert.equal(textoPermiso({ rol: 'lectura', centros: ['hotel2'] }, ''),
     'Solo lectura · Hotel Cumbria');
+});
+
+test('hoja de la compra acepta foto y PDF', () => {
+  assert.equal(esArchivoPdf('hoja.pdf', ''), true);
+  assert.equal(esArchivoPdf('hoja', 'application/pdf'), true);
+  assert.equal(esArchivoPdf('hoja.jpg', 'image/jpeg'), false);
+  assert.equal(esArchivoHojaCompra('hoja.pdf', 'application/pdf'), true);
+  assert.equal(esArchivoHojaCompra('hoja.jpg', 'image/jpeg'), true);
+  assert.equal(esArchivoHojaCompra('hoja.docx', 'application/msword'), false);
+  assert.ok(MAX_PAGINAS_PDF_COMPRA >= 1);
 });
