@@ -1,6 +1,6 @@
 {
-  "appId": "com.joseluengo.bibliotecaplatario.prueba",
-  "appName": "Biblioteca Platario (prueba)",
+  "appId": "com.joseluengo.bibliotecaplatario",
+  "appName": "Biblioteca Platario",
   "webDir": "../public/platario",
   "backgroundColor": "#16323F"
 }

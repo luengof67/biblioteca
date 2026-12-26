@@ -1,4 +1,4 @@
-# Prueba: Lista de la compra desde PDF
+# Lista de la compra desde PDF
 
 Jose no podía hacer la lista de la compra a partir de un PDF: el selector
 solo pedía imagen.
@@ -13,4 +13,4 @@ solo pedía imagen.
 
 Otros lectores de Platario: documentos y recetas ya aceptan PDF;
 «Pedido desde foto» y la foto del albarán en recepción siguen solo con
-imagen (no se han tocado en esta prueba).
+imagen.
