@@ -2057,6 +2057,7 @@ function pintarListaCompra() {
     <div class="compraAcciones">
       <button type="button" data-compra="enviar" ${pendCentro ? '' : 'disabled'}>Enviar la lista</button>
       <button type="button" data-compra="copiar" ${pendCentro ? '' : 'disabled'}>Copiar lista</button>
+      <button type="button" data-compra="hoja" title="Plantilla en blanco para rellenar a mano">Hoja para imprimir</button>
       ${editable ? `<button type="button" class="primario" data-compra="a-pedidos" ${pendCentro ? '' : 'disabled'}>Pasar a pedidos (${pendCentro})</button>
       <button type="button" data-compra="foto">Foto de hoja escrita</button>
       ${hechosCentro ? `<button type="button" data-compra="limpiar">Quitar lo tachado (${hechosCentro})</button>` : ''}` : ''}
@@ -2086,6 +2087,29 @@ function pintarListaCompra() {
   }
   $('#lista').querySelectorAll('[data-compra]').forEach(b =>
     b.addEventListener('click', () => accionCompra(b.dataset.compra, b.dataset.id)));
+}
+
+// Hoja en blanco para apuntar a mano en cocina, como el botón
+// «Hoja para imprimir» de la Biblioteca clásica.
+function imprimirHojaLista() {
+  const c = centroFiltroCompra();
+  const pend = pendientesCompraCentro();
+  const conPend = pend.length && confirm(`Hay ${pend.length} cosas en la lista. ¿Imprimirlas ya escritas en la hoja?\n\n(Cancelar = hoja totalmente en blanco)`);
+  const FILAS = 31;
+  const escritas = conPend ? pend.slice(0, FILAS) : [];
+  const filas = Array.from({ length: FILAS }, (_, i) => {
+    const it = escritas[i];
+    return `<tr><td class="n">${i + 1}</td><td class="ok"><span></span></td><td>${it ? esc(it.t) : ''}</td><td></td><td></td></tr>`;
+  }).join('');
+  const centro = c === 'todos'
+    ? `<div><b>Centro</b> ☐ Guadiana &nbsp; ☐ Cumbria</div>`
+    : `<div><b>Centro</b> ${esc(nombreCentro(c))}</div>`;
+  $('#printArea').innerHTML = `<h1>Lista de la compra</h1>
+    <div class="lh-datos">${centro}<div><b>Fecha</b><span></span></div><div><b>Apuntado por</b><span></span></div></div>
+    <table class="lh-tab"><thead><tr><th></th><th>✓</th><th style="width:52%">Producto</th><th style="width:15%">Cantidad</th><th>Notas / proveedor</th></tr></thead>
+    <tbody>${filas}</tbody></table>
+    <div class="lh-pie"><span>Marca ✓ al comprarlo. Para pasarla a la app: Lista de la compra › «Foto de hoja escrita».</span><span>Pasado a la app: ☐</span></div>`;
+  window.print();
 }
 
 async function refrescarCompraConError(err, que) {
@@ -2125,6 +2149,7 @@ async function accionCompra(accion, id) {
   }
   if (accion === 'enviar') return enviarListaCompra();
   if (accion === 'copiar') return copiarListaCompra();
+  if (accion === 'hoja') return imprimirHojaLista();
   if (accion === 'a-pedidos') return abrirConversionCompra();
   if (accion === 'foto') return abrirFotoCompra();
   if (!exigirSesionEdicion('cambiar la lista')) return;
