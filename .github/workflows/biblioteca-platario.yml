@@ -1,6 +1,6 @@
 name: Biblioteca Platario
 
-# App definitiva de platos, recetas, ideas, documentos, proveedores, pedidos y lista de la compra.
+# App definitiva completa: hoy, platos, recetas, ideas, documentos, eventos, preparaciones, gasto, proveedores, pedidos, lista de la compra y papelera.
 # La web vive en public/platario y la publica deploy-firebase.yml en
 # https://biblioteca-cocina.web.app/platario/ al hacer push a main.
 on:
@@ -128,5 +128,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view biblioteca-platario-descargas --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create biblioteca-platario-descargas --repo "$GITHUB_REPOSITORY" --target main --title "Biblioteca Platario" --notes "Platos, recetas, ideas, documentos, proveedores editables, pedidos completos y lista de la compra. Web: https://biblioteca-cocina.web.app/platario/ · Entras en Biblioteca una vez y la sesión queda guardada."
+          gh release view biblioteca-platario-descargas --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create biblioteca-platario-descargas --repo "$GITHUB_REPOSITORY" --target main --title "Biblioteca Platario" --notes "Biblioteca Platario completa: hoy, platos, recetas, ideas, documentos, eventos, preparaciones, gasto, proveedores, pedidos, lista de la compra, papelera y copia. Web: https://biblioteca-cocina.web.app/platario/ · Entras en Biblioteca una vez y la sesión queda guardada."
           gh release upload biblioteca-platario-descargas descargas/biblioteca-platario-android/Biblioteca-Platario.apk descargas/biblioteca-platario-windows/Biblioteca-Platario-instalador.exe descargas/biblioteca-platario-windows/Biblioteca-Platario-portable.exe --repo "$GITHUB_REPOSITORY" --clobber
