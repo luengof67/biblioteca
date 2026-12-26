@@ -114,9 +114,9 @@
 </form></dialog>
 
 <dialog id="fotoCompraDialogo"><form method="dialog" id="fotoCompraForm">
-<h2>Hoja de la compra desde foto</h2>
-<p class="meta">La foto la lee el lector de Biblioteca (cuenta en tu límite diario de IA). Revisa lo leído antes de guardarlo: no se guarda nada hasta que pulses el botón de abajo. En amarillo, lo que no se leía bien.</p>
-<label>Foto(s) de la hoja escrita a mano<input id="fotoCompraFile" type="file" accept="image/*" multiple></label>
+<h2>Hoja de la compra desde foto o PDF</h2>
+<p class="meta">La foto o el PDF lo lee el lector de Biblioteca (cada página cuenta en tu límite diario de IA). Revisa lo leído antes de guardarlo: no se guarda nada hasta que pulses el botón de abajo. En amarillo, lo que no se leía bien.</p>
+<label>Foto(s) o PDF de la hoja<input id="fotoCompraFile" type="file" accept=".pdf,image/*" multiple></label>
 <div class="fila filaWrap" style="justify-content:flex-start" id="fotoCompraModo">
 <button type="button" data-modo-foto="lista">A la lista de la compra</button>
 <button type="button" data-modo-foto="pedidos">Pedidos por proveedor</button>
@@ -124,7 +124,7 @@
 <label>Centro<select id="fotoCompraCentro"></select></label>
 <p id="fotoCompraEstado" role="status"></p>
 <div id="fotoCompraLineas"></div>
-<label class="boton" id="fotoCompraMas">Añadir otra hoja (foto)<input id="fotoCompraMasFile" type="file" accept="image/*" multiple hidden></label>
+<label class="boton" id="fotoCompraMas">Añadir otra hoja (foto o PDF)<input id="fotoCompraMasFile" type="file" accept=".pdf,image/*" multiple hidden></label>
 <div class="fila filaWrap">
 <button value="cancelar" formnovalidate>Cerrar</button>
 <button type="button" class="primario" id="fotoCompraGuardar" disabled>Añadir a la lista</button>
