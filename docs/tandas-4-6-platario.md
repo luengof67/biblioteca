@@ -1,10 +1,12 @@
-# Tandas 4+5+6 juntas en Biblioteca Platario (prueba)
+# Tandas 4+5+6 en Biblioteca Platario definitiva
 
-Rama `prueba/tandas-4-6`, identidad de prueba
-(`com.joseluengo.bibliotecaplatario.prueba`, «Biblioteca Platario (prueba)»),
-prerelease `biblioteca-platario-tandas-4-6-prueba`. No toca producción:
-ni `main`, ni la web, ni reglas Firestore/Storage, ni la Release
-definitiva, ni Descargario. Mismo Firebase `biblioteca-cocina`, mismas
+Fusionado en `main` y desplegado el 2026-12-26 tras probarlo Jose
+(«fenomenal todo, podemos pasarla a definitiva»). Identidad definitiva
+(`com.joseluengo.bibliotecaplatario`, «Biblioteca Platario»), firma
+estable y versionCode creciente. Sin cambios de reglas
+Firestore/Storage. La Biblioteca clásica sigue viva como red de
+seguridad hasta que cocina trabaje una semana solo con Platario y
+Jose dé el sí final para retirarla. Mismo Firebase `biblioteca-cocina`, mismas
 colecciones y formatos que la Biblioteca clásica, sin migración.
 Se guarda solo lo que cambia (`updateMask`), para no pisar campos de
 Serviciario (`recepcion`, `importeApuntadoTotal`, `claveServiciario`,
