@@ -1,8 +1,8 @@
-# Prueba: Pedido y albarán desde PDF
+# Pedido y albarán desde PDF
 
 Jose se topó con que la Lista de la compra solo aceptaba imagen; se
 arregló y la definitiva 1.0.9 ya acepta «Foto o PDF de hoja». Quedaban
-dos lectores solo con imagen, y esta prueba los iguala:
+dos lectores solo con imagen, ya igualados en la definitiva:
 
 - «Pedido desde foto o PDF» (botón de la barra superior): el selector
   acepta foto o PDF de la hoja de compra.
