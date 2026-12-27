@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {
   norm, duplicados, clasificarImportacion, docFirestore, unirSinDuplicar,
   sesionDesdeLogin, sesionDesdeRenovacion, tokenVigente,
-  esArchivoPdf, esArchivoHojaCompra, MAX_PAGINAS_PDF_COMPRA,
+  esArchivoPdf, esArchivoHojaCompra, esArchivoFotoOPdf,
+  MAX_PAGINAS_PDF, MAX_PAGINAS_PDF_COMPRA,
 } from '../../public/platario/logic.js';
 
 test('normaliza', () => {
@@ -681,4 +682,17 @@ test('hoja de la compra acepta foto y PDF', () => {
   assert.equal(esArchivoHojaCompra('hoja.jpg', 'image/jpeg'), true);
   assert.equal(esArchivoHojaCompra('hoja.docx', 'application/msword'), false);
   assert.ok(MAX_PAGINAS_PDF_COMPRA >= 1);
+});
+
+test('pedido y albarán aceptan foto y PDF (mismo criterio que la lista)', () => {
+  assert.equal(esArchivoFotoOPdf('hoja.pdf', 'application/pdf'), true);
+  assert.equal(esArchivoFotoOPdf('ALBARAN.PDF', ''), true);
+  assert.equal(esArchivoFotoOPdf('albaran', 'application/pdf'), true);
+  assert.equal(esArchivoFotoOPdf('foto.jpg', 'image/jpeg'), true);
+  assert.equal(esArchivoFotoOPdf('foto.png', 'image/png'), true);
+  assert.equal(esArchivoFotoOPdf('hoja.docx', 'application/msword'), false);
+  assert.equal(esArchivoFotoOPdf('hoja.pdf', 'application/pdf'),
+    esArchivoHojaCompra('hoja.pdf', 'application/pdf'));
+  assert.equal(MAX_PAGINAS_PDF, MAX_PAGINAS_PDF_COMPRA);
+  assert.ok(MAX_PAGINAS_PDF >= 1);
 });

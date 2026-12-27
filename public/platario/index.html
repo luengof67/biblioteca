@@ -8,7 +8,7 @@
 <button id="nuevoEvento">Nuevo evento</button>
 <button id="anadirIdea">Añadir idea</button>
 <button id="nuevoProveedor">Nuevo proveedor</button>
-<button id="pedidoFoto">Pedido desde foto</button>
+<button id="pedidoFoto">Pedido desde foto o PDF</button>
 <button id="imprimirListado">Imprimir listado</button>
 <button id="copiaBtn">Copia de seguridad</button>
 <label class="boton">Importar copia JSON<input id="importar" type="file" accept=".json,application/json" hidden></label></section>
@@ -75,10 +75,10 @@
 <h2 id="recTitulo">Recepción</h2>
 <p class="meta" id="recInfo"></p>
 <div class="fila filaWrap" style="justify-content:flex-start">
-<label class="boton">Foto del albarán<input id="recFoto" type="file" accept="image/*" hidden></label>
+<label class="boton">Foto o PDF del albarán<input id="recFoto" type="file" accept=".pdf,image/*" hidden></label>
 <label class="boton">Paquete TRAZA (JSON)<input id="recPaquete" type="file" accept=".json,application/json" hidden></label>
 </div>
-<p class="meta">Lo leído por IA o del paquete no se guarda hasta que lo revises y pulses «Guardar recepción».</p>
+<p class="meta">La foto o el PDF del albarán lo lee el lector de Biblioteca (cada página cuenta en tu límite diario de IA). Lo leído por IA o del paquete no se guarda hasta que lo revises y pulses «Guardar recepción».</p>
 <div id="recLineas"></div>
 <label>Importe apuntado total (€, opcional)<input id="recImporte" inputmode="decimal" placeholder="Ej. 118,40"></label>
 <label>Notas<textarea id="recNotas" maxlength="1000" rows="2"></textarea></label>
@@ -93,9 +93,9 @@
 </form></dialog>
 
 <dialog id="hojaDialogo"><form method="dialog" id="hojaForm">
-<h2 id="hojaTitulo">Pedido desde foto de la hoja de compra</h2>
-<p class="meta">La foto la lee el lector de Biblioteca (cuenta en tu límite diario de IA). Revisa proveedor, cantidades y centro antes de enviar: no se guarda nada hasta que pulses en cada pedido.</p>
-<label>Foto de la hoja<input id="hojaFoto" type="file" accept="image/*"></label>
+<h2 id="hojaTitulo">Pedido desde foto o PDF de la hoja de compra</h2>
+<p class="meta">La foto o el PDF lo lee el lector de Biblioteca (cada página cuenta en tu límite diario de IA). Revisa proveedor, cantidades y centro antes de enviar: no se guarda nada hasta que pulses en cada pedido.</p>
+<label>Foto o PDF de la hoja<input id="hojaFoto" type="file" accept=".pdf,image/*"></label>
 <label>Centro<select id="hojaCentro"></select></label>
 <p id="hojaEstado" role="status"></p>
 <div id="hojaGrupos"></div>
