@@ -12,5 +12,5 @@ solo pedía imagen.
 - Sin cambios de servidor, reglas ni formatos.
 
 Otros lectores de Platario: documentos y recetas ya aceptan PDF;
-«Pedido desde foto» y la foto del albarán en recepción siguen solo con
-imagen.
+«Pedido desde foto o PDF» y «Foto o PDF del albarán» en recepción
+aceptan también PDF (docs/pdf-pedido-albaran.md).

@@ -14,7 +14,8 @@ import {
   CENTROS_COMPRA, textoListaCompraWa, prepararCompra, compraVisibleCentro,
   separarCantidadCompra, buscarProveedorNombre, lineasCompraParaPedidos,
   agruparLineasCompraPedidos, lineasFotoCompra,
-  okPorDefectoFotoCompra, esArchivoPdf, esArchivoHojaCompra, MAX_PAGINAS_PDF_COMPRA,
+  okPorDefectoFotoCompra, esArchivoPdf, esArchivoHojaCompra, esArchivoFotoOPdf,
+  MAX_PAGINAS_PDF_COMPRA,
   CATS_DOC, nombreCatDoc, SUBCATS_RECETA, nombreSubReceta, ALERGENOS, nombreAlergeno,
   detectarAlergenos, parsearTextoReceta, clasificarReceta, tituloLimpioReceta,
   datosDocumentoFormulario, datosRecetaFormulario, coincideBusquedaDoc,
@@ -1518,6 +1519,13 @@ async function paginasPdfAImagenes(file, lado = 1600) {
   }
 }
 
+// Una foto es una imagen; un PDF, una imagen por página. Lo usan la lista
+// de la compra, «Pedido desde foto o PDF» y el albarán en recepción.
+async function imagenesDesdeArchivo(file, lado = 1600) {
+  if (esArchivoPdf(file.name, file.type)) return paginasPdfAImagenes(file, lado);
+  return [await reducirFoto(file, lado)];
+}
+
 // ---- Recepción ----
 let recForm = null; // { raw, lineas, paquete }
 const REC_EST_TXT = { ok: 'OK', falta: 'Falta', sobra: 'Sobra', danado: 'Dañado', 'no-llego': 'No llegó' };
@@ -1700,12 +1708,15 @@ function mensajeReclamoActual() {
 
 async function albaranDesdeFoto(file) {
   if (!recForm || !file || !puedeEditar()) return;
+  if (!esArchivoFotoOPdf(file.name, file.type)) {
+    $('#recEstado').textContent = 'Elige una foto o un PDF del albarán.';
+    return;
+  }
   $('#recEstado').textContent = 'Leyendo el albarán…';
   try {
-    const r = await llamarLector('/albaran', {
-      imagen: await reducirFoto(file), tipo: 'image/jpeg',
-      lineas: recForm.lineas.map(l => ({ producto: l.producto, cantidad: l.pedida })),
-    });
+    // Foto: una imagen. PDF: una imagen por página, leídas en orden y
+    // cotejadas sobre las mismas líneas (una lectura IA por página).
+    const imagenes = await imagenesDesdeArchivo(file, 2000);
     recForm.paquete = null;
     for (const l of recForm.lineas) {
       delete l.origenLinea; delete l.lote; delete l.caducidad;
@@ -1713,22 +1724,39 @@ async function albaranDesdeFoto(file) {
     }
     let casadas = 0;
     const extras = [];
-    for (const l of r.lineas || []) {
-      let i = (Number.isInteger(l.indice) && recForm.lineas[l.indice]) ? l.indice : -1;
-      if (i < 0) {
-        const n = norm(l.producto);
-        i = recForm.lineas.findIndex(x => {
-          const m = norm(x.producto);
-          return m && (m.includes(n) || n.includes(m));
-        });
+    const fallos = [];
+    for (let p = 0; p < imagenes.length; p++) {
+      if (imagenes.length > 1) {
+        $('#recEstado').textContent = `Leyendo el albarán… página ${p + 1} de ${imagenes.length}.`;
       }
-      if (i >= 0) {
-        if (l.cantidad) recForm.lineas[i].recibida = l.cantidad;
-        if (l.precio) recForm.lineas[i].precioAlbaran = l.precio;
-        recForm.lineas[i].leida = true;
-        casadas++;
-      } else extras.push(l);
+      let r;
+      try {
+        r = await llamarLector('/albaran', {
+          imagen: imagenes[p], tipo: 'image/jpeg',
+          lineas: recForm.lineas.map(l => ({ producto: l.producto, cantidad: l.pedida })),
+        });
+      } catch (e) {
+        fallos.push(`Página ${p + 1}: ${e.message || 'no se pudo leer.'}`);
+        continue;
+      }
+      for (const l of r.lineas || []) {
+        let i = (Number.isInteger(l.indice) && recForm.lineas[l.indice]) ? l.indice : -1;
+        if (i < 0) {
+          const n = norm(l.producto);
+          i = recForm.lineas.findIndex(x => {
+            const m = norm(x.producto);
+            return m && (m.includes(n) || n.includes(m));
+          });
+        }
+        if (i >= 0) {
+          if (l.cantidad) recForm.lineas[i].recibida = l.cantidad;
+          if (l.precio) recForm.lineas[i].precioAlbaran = l.precio;
+          recForm.lineas[i].leida = true;
+          casadas++;
+        } else extras.push(l);
+      }
     }
+    if (fallos.length === imagenes.length) throw new Error(fallos.join(' '));
     for (const l of extras) {
       recForm.lineas.push({
         producto: l.producto, pedida: '', precio: '', recibida: l.cantidad || '',
@@ -1738,7 +1766,8 @@ async function albaranDesdeFoto(file) {
     pintarRecepcion();
     $('#recEstado').textContent = `Albarán leído: ${casadas} línea(s) casadas con el pedido`
       + (extras.length ? ` y ${extras.length} no pedida(s), añadidas al final como sobra` : '')
-      + '. Revisa cantidades y precios antes de guardar: no se ha guardado nada todavía.';
+      + '. Revisa cantidades y precios antes de guardar: no se ha guardado nada todavía.'
+      + (fallos.length ? ` No se pudo leer: ${fallos.join(' ')}` : '');
   } catch (err) {
     $('#recEstado').textContent = err.message + ' Puedes comprobar la recepción a mano.';
   }
@@ -1763,11 +1792,11 @@ async function paqueteDesdeArchivo(file) {
     $('#recEstado').textContent = r.avisos.length ? `${cab} Avisos: ${r.avisos.join(' ')}` : cab;
   } catch (err) {
     $('#recEstado').textContent = err.message
-      + ' Puedes comprobar la recepción a mano o con la foto del albarán.';
+      + ' Puedes comprobar la recepción a mano o con la foto o el PDF del albarán.';
   }
 }
 
-// ---- Pedido desde foto de la hoja de compra ----
+// ---- Pedido desde foto o PDF de la hoja de compra ----
 let hojaForm = null; // { grupos:[{ prov, nombre, lineas:[{q,n,nota,on}], entrega, savedId, via }] }
 function buscarProveedor(nombre) {
   return buscarProveedorNombre(nombre, proveedores());
@@ -1953,15 +1982,37 @@ async function accionGrupoHoja(g, via) {
 }
 async function hojaDesdeFoto(file) {
   if (!file) return;
+  if (!esArchivoFotoOPdf(file.name, file.type)) {
+    $('#hojaEstado').textContent = 'Elige una foto o un PDF de la hoja.';
+    return;
+  }
   $('#hojaEstado').textContent = 'Leyendo la hoja…';
   $('#hojaGrupos').innerHTML = '';
   try {
-    const r = await llamarLector('/compra', {
-      imagen: await reducirFoto(file, 1600), tipo: 'image/jpeg',
-      proveedores: proveedores().map(d => d.title).slice(0, 200),
-    });
+    // Foto: una imagen. PDF: una imagen por página, leídas en orden y
+    // agrupadas juntas por proveedor (una lectura IA por página).
+    const imagenes = await imagenesDesdeArchivo(file, 1600);
+    const lineasLeidas = [];
+    const fallos = [];
+    let centroLeido = '';
+    for (let p = 0; p < imagenes.length; p++) {
+      if (imagenes.length > 1) {
+        $('#hojaEstado').textContent = `Leyendo la hoja… página ${p + 1} de ${imagenes.length}.`;
+      }
+      try {
+        const r = await llamarLector('/compra', {
+          imagen: imagenes[p], tipo: 'image/jpeg',
+          proveedores: proveedores().map(d => d.title).slice(0, 200),
+        });
+        lineasLeidas.push(...(r.lineas || []));
+        if (!centroLeido && r.centro) centroLeido = r.centro;
+      } catch (e) {
+        fallos.push(`Página ${p + 1}: ${e.message || 'no se pudo leer.'}`);
+      }
+    }
+    if (fallos.length === imagenes.length) throw new Error(fallos.join(' '));
     const grupos = new Map();
-    for (const l of r.lineas || []) {
+    for (const l of lineasLeidas) {
       const prov = buscarProveedor(l.proveedor || '');
       const k = prov ? prov.id : l.proveedor ? '?' + norm(l.proveedor) : '';
       if (!grupos.has(k)) {
@@ -1981,12 +2032,13 @@ async function hojaDesdeFoto(file) {
         (a.prov ? 0 : a.nombre ? 1 : 2) - (b.prov ? 0 : b.nombre ? 1 : 2)
         || String(a.nombre).localeCompare(String(b.nombre), 'es')),
     };
-    if (r.centro && [...$('#hojaCentro').options].some(o => o.value === r.centro)) {
-      $('#hojaCentro').value = r.centro;
+    if (centroLeido && [...$('#hojaCentro').options].some(o => o.value === centroLeido)) {
+      $('#hojaCentro').value = centroLeido;
     }
-    $('#hojaEstado').textContent = hojaForm.grupos.length
+    $('#hojaEstado').textContent = (hojaForm.grupos.length
       ? 'Hoja leída. Revisa cada pedido antes de enviarlo: no se ha guardado nada todavía.'
-      : 'No se ha encontrado ninguna línea en la foto.';
+      : 'No se ha encontrado ninguna línea en la hoja.')
+      + (fallos.length ? ` No se pudo leer: ${fallos.join(' ')}` : '');
     pintarHoja();
   } catch (err) {
     $('#hojaEstado').textContent = err.message;
@@ -2386,8 +2438,7 @@ async function leerFotosCompra(files, anadir = false) {
   const fallosArchivo = [];
   for (const f of archivos) {
     try {
-      if (esArchivoPdf(f.name, f.type)) imagenes.push(...await paginasPdfAImagenes(f, 1600));
-      else imagenes.push(await reducirFoto(f, 1600));
+      imagenes.push(...await imagenesDesdeArchivo(f, 1600));
     } catch (e) {
       fallosArchivo.push(`${f.name || 'Archivo'}: ${e.message || 'no se pudo abrir.'}`);
     }
@@ -2617,9 +2668,9 @@ document.addEventListener('click', e => {
 
 $('#nuevoProveedor').onclick = () => abrirProveedor(null);
 $('#pedidoFoto').onclick = () => {
-  if (!exigirSesionEdicion('hacer pedidos desde foto')) return;
+  if (!exigirSesionEdicion('hacer pedidos desde foto o PDF')) return;
   hojaForm = { grupos: [] };
-  $('#hojaTitulo').textContent = 'Pedido desde foto de la hoja de compra';
+  $('#hojaTitulo').textContent = 'Pedido desde foto o PDF de la hoja de compra';
   $('#hojaFoto').closest('label').style.display = '';
   $('#hojaFoto').value = '';
   $('#hojaCentro').innerHTML = opcionesCentro(false);

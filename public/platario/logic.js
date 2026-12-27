@@ -1943,12 +1943,17 @@ export function textoPermiso(permiso, email = '') {
 }
 export const esAdminPermiso = p => p?.rol === 'admin';
 
-// Hoja de la compra desde foto o PDF: el lector IA solo recibe imágenes,
-// así que un PDF se convierte página a página en el aparato antes de leerlo.
-export const MAX_PAGINAS_PDF_COMPRA = 15;
+// Lectores desde foto o PDF (hoja de la compra, pedido y albarán): el
+// lector IA solo recibe imágenes, así que un PDF se convierte página a
+// página en el aparato antes de leerlo, una lectura IA por página.
+export const MAX_PAGINAS_PDF = 15;
+export const MAX_PAGINAS_PDF_COMPRA = MAX_PAGINAS_PDF;
 export function esArchivoPdf(nombre = '', tipo = '') {
   return tipo === 'application/pdf' || /\.pdf$/i.test(String(nombre || ''));
 }
-export function esArchivoHojaCompra(nombre = '', tipo = '') {
+export function esArchivoFotoOPdf(nombre = '', tipo = '') {
   return esArchivoPdf(nombre, tipo) || /^image\//.test(String(tipo || '')) || !tipo;
+}
+export function esArchivoHojaCompra(nombre = '', tipo = '') {
+  return esArchivoFotoOPdf(nombre, tipo);
 }

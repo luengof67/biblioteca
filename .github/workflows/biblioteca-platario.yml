@@ -1,6 +1,6 @@
 name: Biblioteca Platario
 
-# App definitiva completa: hoy, platos, recetas, ideas, documentos, eventos, preparaciones, gasto, proveedores, pedidos, lista de la compra (foto o PDF de hoja) y papelera.
+# App definitiva completa: hoy, platos, recetas, ideas, documentos, eventos, preparaciones, gasto, proveedores, pedidos, lista de la compra, pedido y albarán desde foto o PDF, y papelera.
 # La web vive en public/platario y la publica deploy-firebase.yml en
 # https://biblioteca-cocina.web.app/platario/ al hacer push a main.
 on:
@@ -93,13 +93,13 @@ jobs:
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | grep -iE "SHA-256|Signer"
           "$APKSIGNER" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | grep -qi "1067fa066a1e89cd6c260735b0541b507d284bae5fa6d4edadfeda0f1fcd0259" || { echo "::error::El APK no está firmado con la clave estable"; exit 1; }
-      - name: Verificar paquete, nombre y PDF de la lista en el APK
+      - name: Verificar paquete, nombre y PDF en pedido y albarán en el APK
         run: |
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)
           "$AAPT" dump badging android/app/build/outputs/apk/debug/app-debug.apk | grep -E "package:|application-label:" | head -3
           "$AAPT" dump badging android/app/build/outputs/apk/debug/app-debug.apk | grep -q "name='com.joseluengo.bibliotecaplatario'" || { echo "::error::Paquete distinto del definitivo"; exit 1; }
           "$AAPT" dump badging android/app/build/outputs/apk/debug/app-debug.apk | grep -q "application-label:'Biblioteca Platario'" || { echo "::error::Nombre distinto del definitivo"; exit 1; }
-          mkdir -p /tmp/apk-check && cd /tmp/apk-check && unzip -o -q "$GITHUB_WORKSPACE/fusion/android/app/build/outputs/apk/debug/app-debug.apk" "assets/public/*" && grep -rq "Foto o PDF de hoja" assets/public/ && grep -rq "paginasPdfAImagenes" assets/public/ && echo "PDF de la lista dentro del APK definitivo"
+          mkdir -p /tmp/apk-check && cd /tmp/apk-check && unzip -o -q "$GITHUB_WORKSPACE/fusion/android/app/build/outputs/apk/debug/app-debug.apk" "assets/public/*" && grep -rq "Foto o PDF de hoja" assets/public/ && grep -rq "Pedido desde foto o PDF" assets/public/ && grep -rq "Foto o PDF del albarán" assets/public/ && grep -rq "imagenesDesdeArchivo" assets/public/ && echo "PDF en lista, pedido y albarán dentro del APK definitivo"
       - run: cp android/app/build/outputs/apk/debug/app-debug.apk Biblioteca-Platario.apk
       - uses: actions/upload-artifact@v4
         with: { name: biblioteca-platario-android, path: fusion/Biblioteca-Platario.apk, retention-days: 7 }
@@ -135,5 +135,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view biblioteca-platario-descargas --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create biblioteca-platario-descargas --repo "$GITHUB_REPOSITORY" --target main --title "Biblioteca Platario" --notes "Biblioteca Platario completa: hoy, platos, recetas, ideas, documentos, eventos, preparaciones, gasto, proveedores, pedidos, lista de la compra con hoja para imprimir y lectura desde foto o PDF, papelera y copia. Web: https://biblioteca-cocina.web.app/platario/ · Entras en Biblioteca una vez y la sesión queda guardada."
+          gh release view biblioteca-platario-descargas --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create biblioteca-platario-descargas --repo "$GITHUB_REPOSITORY" --target main --title "Biblioteca Platario" --notes "Biblioteca Platario completa: hoy, platos, recetas, ideas, documentos, eventos, preparaciones, gasto, proveedores, pedidos, lista de la compra con hoja para imprimir, pedido y albarán desde foto o PDF, papelera y copia. Web: https://biblioteca-cocina.web.app/platario/ · Entras en Biblioteca una vez y la sesión queda guardada."
           gh release upload biblioteca-platario-descargas descargas/biblioteca-platario-android/Biblioteca-Platario.apk descargas/biblioteca-platario-windows/Biblioteca-Platario-instalador.exe descargas/biblioteca-platario-windows/Biblioteca-Platario-portable.exe --repo "$GITHUB_REPOSITORY" --clobber
